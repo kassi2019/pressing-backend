@@ -1,0 +1,10 @@
+import type { CodePermission } from '../common/permissions';
+export declare const CLE_PUBLIC = "route_publique";
+export declare const Public: () => import("@nestjs/common").CustomDecorator<string>;
+export declare const CLE_PERMISSIONS = "permissions_requises";
+export declare const Permissions: (...permissions: CodePermission[]) => import("@nestjs/common").CustomDecorator<string>;
+export declare const CLE_UNE_DES_PERMISSIONS = "une_des_permissions";
+export declare const UneDesPermissions: (...permissions: CodePermission[]) => import("@nestjs/common").CustomDecorator<string>;
+export declare const CLE_AUTORISE_SI_SUSPENDU = "autorise_si_suspendu";
+export declare const AutoriseSiSuspendu: () => import("@nestjs/common").CustomDecorator<string>;
+export declare const UtilisateurCourant: (...dataOrPipes: unknown[]) => ParameterDecorator;
