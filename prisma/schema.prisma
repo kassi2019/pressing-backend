@@ -1,0 +1,870 @@
+// =============================================================================
+// PRESSING SMART CI — Modèle de données (base SQL Server : bd_pressing)
+// Référence : cahier des charges, chapitre 10 « Modèle relationnel SQL Server ».
+//
+// Conventions :
+//  - Tables et colonnes en français, en snake_case (ex. table "commandes",
+//    colonne "montant_total"). Dans le code TypeScript on utilise les noms
+//    Prisma en camelCase (ex. prisma.commande, commande.montantTotal).
+//  - Identifiants : nombres entiers auto-incrémentés (INT IDENTITY : 1, 2, 3...).
+//    Les jetons des QR Codes restent aléatoires (RG-005 : non devinables).
+//  - Montants : DECIMAL(18,2), jamais FLOAT (RG-014).
+//  - Dates : DATETIME2 en UTC (SYSUTCDATETIME), affichées en Africa/Abidjan (RG-015).
+//  - Multi-pressings : toute table métier porte pressing_id (RG-001 / RG-002) ;
+//    le pressing est TOUJOURS lu depuis le jeton de connexion, jamais depuis le navigateur.
+//  - Prisma ne gère pas les `enum` sur SQL Server : les statuts sont des chaînes
+//    (codes du cahier §4.3) listées dans src/common/constantes.ts, et contrôlées
+//    par des contraintes CHECK (migration « contraintes_metier »).
+//  - Toutes les relations sont en NoAction pour éviter l'erreur SQL Server
+//    « multiple cascade paths » : on ne supprime pas physiquement les opérations,
+//    on les annule / archive avec traçabilité (historique non destructif).
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "sqlserver"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// 1. SAAS : pressings, formules et abonnements
+// -----------------------------------------------------------------------------
+
+/// Un pressing client de la plateforme (espace de données indépendant = "tenant").
+model Pressing {
+  id                     Int      @id @default(autoincrement()) @map("pressing_id")
+  /// Code court unique, utilisé dans les matricules et numéros de commande (ex. PSC)
+  code                   String   @unique @db.VarChar(10)
+  /// Nom commercial
+  nom                    String   @db.NVarChar(160)
+  raisonSociale          String?  @map("raison_sociale") @db.NVarChar(200)
+  telephone              String?  @db.NVarChar(30)
+  email                  String?  @db.NVarChar(180)
+  adresse                String?  @db.NVarChar(300)
+  logoUrl                String?  @map("logo_url") @db.NVarChar(500)
+  /// ACTIF | SUSPENDU | FERME
+  statut                 String   @default("ACTIF") @db.VarChar(20)
+  devise                 String   @default("XOF") @db.VarChar(3)
+  fuseauHoraire          String   @default("Africa/Abidjan") @map("fuseau_horaire") @db.VarChar(60)
+  /// Délai standard de traitement (heures) pour proposer la date de retrait
+  delaiNormalHeures      Int      @default(48) @map("delai_normal_heures")
+  delaiExpressHeures     Int      @default(24) @map("delai_express_heures")
+  /// RG-010 : remise partielle des vêtements autorisée ou non
+  retraitPartielAutorise Boolean  @default(true) @map("retrait_partiel_autorise")
+  enteteTicket           String?  @map("entete_ticket") @db.NVarChar(500)
+  piedTicket             String?  @map("pied_ticket") @db.NVarChar(500)
+  /// Dernier numéro utilisé pour générer les matricules (PSC-0001, PSC-0002...)
+  dernierMatricule       Int      @default(0) @map("dernier_matricule")
+  creeLe                 DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  modifieLe              DateTime @updatedAt @map("modifie_le") @db.DateTime2
+
+  agences         Agence[]
+  utilisateurs    Utilisateur[]
+  roles           Role[]
+  clients         Client[]
+  typesVetements  TypeVetement[]
+  prestations     Prestation[]
+  tarifs          Tarif[]
+  supplements     Supplement[]
+  commandes       Commande[]
+  abonnements     Abonnement[]
+  imprimantes     Imprimante[]
+  sessionsCaisse  SessionCaisse[]
+  reclamations    Reclamation[]
+  compteurs       CompteurCommande[]
+  clesIdempotence CleIdempotence[]
+
+  @@map("pressings")
+}
+
+/// Formules d'abonnement proposées par l'éditeur.
+model FormuleAbonnement {
+  id                  Int      @id @default(autoincrement()) @map("formule_id")
+  code                String   @unique @db.VarChar(30)
+  libelle             String   @db.NVarChar(120)
+  prixMensuel         Decimal  @default(0) @map("prix_mensuel") @db.Decimal(18, 2)
+  /// Limites (null = illimité)
+  maxAgences          Int?     @map("max_agences")
+  maxUtilisateurs     Int?     @map("max_utilisateurs")
+  maxCommandesParMois Int?     @map("max_commandes_par_mois")
+  actif               Boolean  @default(true)
+  creeLe              DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  abonnements Abonnement[]
+
+  @@map("formules_abonnement")
+}
+
+/// Abonnement d'un pressing à une formule, sur une période.
+model Abonnement {
+  id         Int       @id @default(autoincrement()) @map("abonnement_id")
+  pressingId Int       @map("pressing_id")
+  formuleId  Int       @map("formule_id")
+  debutLe    DateTime  @map("debut_le") @db.DateTime2
+  finLe      DateTime? @map("fin_le") @db.DateTime2
+  /// ACTIF | EXPIRE | RESILIE
+  statut     String    @default("ACTIF") @db.VarChar(20)
+  notes      String?   @db.NVarChar(500)
+  creeLe     DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  /// Conditions de la formule figées à la souscription : modifier une formule
+  /// ne change pas les abonnements en cours (null = illimité)
+  prixMensuel         Decimal @default(0) @map("prix_mensuel") @db.Decimal(18, 2)
+  maxAgences          Int?    @map("max_agences")
+  maxUtilisateurs     Int?    @map("max_utilisateurs")
+  maxCommandesParMois Int?    @map("max_commandes_par_mois")
+
+  pressing Pressing          @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  formule  FormuleAbonnement @relation(fields: [formuleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, statut, finLe])
+  @@map("abonnements")
+}
+
+// -----------------------------------------------------------------------------
+// 2. ORGANISATION : agences, utilisateurs, rôles, permissions
+// -----------------------------------------------------------------------------
+
+/// Agence / point de dépôt d'un pressing.
+model Agence {
+  id         Int      @id @default(autoincrement()) @map("agence_id")
+  pressingId Int      @map("pressing_id")
+  /// Code court, utilisé dans les numéros de commande (ex. MAR pour Marcory)
+  code       String   @db.VarChar(10)
+  nom        String   @db.NVarChar(120)
+  adresse    String?  @db.NVarChar(300)
+  telephone  String?  @db.NVarChar(30)
+  /// Horaires d'ouverture (texte libre)
+  horaires   String?  @db.NVarChar(1000)
+  actif      Boolean  @default(true)
+  creeLe     DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  modifieLe  DateTime @updatedAt @map("modifie_le") @db.DateTime2
+
+  pressing             Pressing              @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  utilisateursAgences  UtilisateurAgence[]
+  commandes            Commande[]
+  evenementsProduction EvenementProduction[]
+  sessionsCaisse       SessionCaisse[]
+  imprimantes          Imprimante[]
+  compteurs            CompteurCommande[]
+  reclamations         Reclamation[]
+  retraits             Retrait[]
+
+  @@unique([pressingId, code])
+  @@map("agences")
+}
+
+/// Compte du personnel (aucun compte client dans le périmètre initial).
+/// pressing_id NULL = administrateur de la plateforme (éditeur).
+model Utilisateur {
+  id                 Int       @id @default(autoincrement()) @map("utilisateur_id")
+  pressingId         Int?      @map("pressing_id")
+  /// Matricule = identifiant de connexion, unique sur toute la plateforme.
+  /// Généré automatiquement : CODEPRESSING-0001 (ex. PSC-0001) ; ADM-0001 pour l'éditeur.
+  matricule          String    @unique @db.VarChar(30)
+  nom                String    @db.NVarChar(80)
+  prenoms            String?   @db.NVarChar(120)
+  telephone          String?   @db.NVarChar(30)
+  email              String?   @db.NVarChar(180)
+  motDePasseHash     String    @map("mot_de_passe_hash") @db.NVarChar(200)
+  /// Oblige l'utilisateur à changer son mot de passe à la prochaine connexion
+  doitChangerMdp     Boolean   @default(true) @map("doit_changer_mdp")
+  estAdminPlateforme Boolean   @default(false) @map("est_admin_plateforme")
+  actif              Boolean   @default(true)
+  /// Remise maximale (en %) que l'utilisateur peut accorder sans autorisation
+  remiseMaxPct       Decimal   @default(0) @map("remise_max_pct") @db.Decimal(5, 2)
+  echecsConnexion    Int       @default(0) @map("echecs_connexion")
+  bloqueJusquA       DateTime? @map("bloque_jusqu_a") @db.DateTime2
+  derniereConnexion  DateTime? @map("derniere_connexion") @db.DateTime2
+  creeLe             DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  modifieLe          DateTime  @updatedAt @map("modifie_le") @db.DateTime2
+
+  pressing             Pressing?             @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  utilisateursRoles    UtilisateurRole[]
+  utilisateursAgences  UtilisateurAgence[]
+  jetons               JetonRenouvellement[]
+  commandesCreees      Commande[]            @relation("CommandeCreePar")
+  evenementsProduction EvenementProduction[]
+  paiementsRecus       Paiement[]            @relation("PaiementRecuPar")
+  sessionsCaisse       SessionCaisse[]
+  reclamationsCreees   Reclamation[]         @relation("ReclamationCreePar")
+  reclamationsSuivies  Reclamation[]         @relation("ReclamationResponsable")
+  suivisReclamations   SuiviReclamation[]
+  livraisons           Livraison[]
+  photos               Photo[]
+  vetementsRemis       Vetement[]            @relation("VetementRemisPar")
+  retraitsConfirmes    Retrait[]             @relation("RetraitRemisPar")
+  impressions          Impression[]
+
+  @@index([pressingId])
+  @@map("utilisateurs")
+}
+
+/// Agences auxquelles un utilisateur a accès (périmètre d'action).
+model UtilisateurAgence {
+  utilisateurId Int @map("utilisateur_id")
+  agenceId      Int @map("agence_id")
+  pressingId    Int @map("pressing_id")
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence      Agence      @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([utilisateurId, agenceId])
+  @@map("utilisateurs_agences")
+}
+
+/// Rôle : standard (pressing_id NULL, ex. GERANT) ou personnalisé par un pressing.
+model Role {
+  id          Int      @id @default(autoincrement()) @map("role_id")
+  pressingId  Int?     @map("pressing_id")
+  code        String   @db.VarChar(40)
+  libelle     String   @db.NVarChar(120)
+  description String?  @db.NVarChar(300)
+  /// Rôle standard fourni par la plateforme (non modifiable par les pressings)
+  estSysteme  Boolean  @default(false) @map("est_systeme")
+  creeLe      DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  pressing          Pressing?         @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  utilisateursRoles UtilisateurRole[]
+  rolesPermissions  RolePermission[]
+
+  @@unique([pressingId, code])
+  @@map("roles")
+}
+
+model UtilisateurRole {
+  utilisateurId Int  @map("utilisateur_id")
+  roleId        Int  @map("role_id")
+  pressingId    Int? @map("pressing_id")
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  role        Role        @relation(fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([utilisateurId, roleId])
+  @@map("utilisateurs_roles")
+}
+
+/// Catalogue des permissions (ex. commandes.creer). Liste dans src/common/permissions.ts
+model Permission {
+  id      Int    @id @default(autoincrement()) @map("permission_id")
+  code    String @unique @db.VarChar(60)
+  libelle String @db.NVarChar(160)
+  module  String @db.VarChar(40)
+
+  rolesPermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int @map("role_id")
+  permissionId Int @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([roleId, permissionId])
+  @@map("roles_permissions")
+}
+
+/// Jetons de renouvellement de session (cahier §13 : refresh token rotatif et
+/// révocable). Seule l'empreinte SHA-256 du jeton est stockée.
+model JetonRenouvellement {
+  id            Int       @id @default(autoincrement()) @map("jeton_id")
+  utilisateurId Int       @map("utilisateur_id")
+  empreinte     String    @unique @db.Char(64)
+  expireLe      DateTime  @map("expire_le") @db.DateTime2
+  revoqueLe     DateTime? @map("revoque_le") @db.DateTime2
+  remplacePar   Int?      @map("remplace_par")
+  adresseIp     String?   @map("adresse_ip") @db.VarChar(64)
+  navigateur    String?   @db.NVarChar(300)
+  creeLe        DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([utilisateurId])
+  @@map("jetons_renouvellement")
+}
+
+// -----------------------------------------------------------------------------
+// 3. CLIENTS ET CATALOGUE
+// -----------------------------------------------------------------------------
+
+/// Client enregistré par le personnel (pas de compte client).
+model Client {
+  id         Int      @id @default(autoincrement()) @map("client_id")
+  pressingId Int      @map("pressing_id")
+  nomComplet String   @map("nom_complet") @db.NVarChar(160)
+  telephone  String   @db.NVarChar(30)
+  email      String?  @db.NVarChar(180)
+  adresse    String?  @db.NVarChar(300)
+  notes      String?  @db.NVarChar(500)
+  archive    Boolean  @default(false)
+  creeLe     DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  modifieLe  DateTime @updatedAt @map("modifie_le") @db.DateTime2
+
+  pressing  Pressing   @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  commandes Commande[]
+
+  @@index([pressingId, telephone])
+  @@index([pressingId, nomComplet])
+  @@map("clients")
+}
+
+/// Type de vêtement : chemise, pantalon, costume, robe, drap, couette, rideau...
+model TypeVetement {
+  id         Int      @id @default(autoincrement()) @map("type_vetement_id")
+  pressingId Int      @map("pressing_id")
+  nom        String   @db.NVarChar(120)
+  /// Catégorie : VETEMENT | LINGE_MAISON | AMEUBLEMENT | AUTRE
+  categorie  String?  @db.NVarChar(60)
+  ordre      Int      @default(0)
+  actif      Boolean  @default(true)
+  creeLe     DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  pressing  Pressing   @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tarifs    Tarif[]
+  vetements Vetement[]
+
+  @@unique([pressingId, nom])
+  @@map("types_vetements")
+}
+
+/// Prestation : lavage, repassage, nettoyage à sec, détachage, traitement délicat...
+model Prestation {
+  id                Int      @id @default(autoincrement()) @map("prestation_id")
+  pressingId        Int      @map("pressing_id")
+  nom               String   @db.NVarChar(120)
+  description       String?  @db.NVarChar(300)
+  dureeDefautHeures Int      @default(48) @map("duree_defaut_heures")
+  /// Circuit de production configurable (§4.3) : statuts séparés par des
+  /// virgules, ex. "SORTING,QUEUED,CLEANING,DRYING,IRONING,QUALITY_CHECK,PACKAGING"
+  circuit           String?  @db.VarChar(400)
+  actif             Boolean  @default(true)
+  creeLe            DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  pressing  Pressing   @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tarifs    Tarif[]
+  vetements Vetement[]
+
+  @@unique([pressingId, nom])
+  @@map("prestations")
+}
+
+/// Grille tarifaire historisée. Un changement de tarif = clôture de l'ancien
+/// (valide_jusqu_au) + création d'un nouveau tarif.
+model Tarif {
+  id             Int       @id @default(autoincrement()) @map("tarif_id")
+  pressingId     Int       @map("pressing_id")
+  typeVetementId Int       @map("type_vetement_id")
+  prestationId   Int       @map("prestation_id")
+  /// Variante facultative : taille ou niveau de difficulté (ex. « Grand », « Délicat »)
+  variante       String?   @db.NVarChar(60)
+  prix           Decimal   @db.Decimal(18, 2)
+  valideDu       DateTime  @default(dbgenerated("sysutcdatetime()")) @map("valide_du") @db.DateTime2
+  valideJusquAu  DateTime? @map("valide_jusqu_au") @db.DateTime2
+
+  pressing     Pressing     @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  typeVetement TypeVetement @relation(fields: [typeVetementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  prestation   Prestation   @relation(fields: [prestationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, typeVetementId, prestationId, valideJusquAu])
+  @@map("tarifs")
+}
+
+/// Suppléments : urgence, détachage spécial, emballage, livraison...
+model Supplement {
+  id         Int      @id @default(autoincrement()) @map("supplement_id")
+  pressingId Int      @map("pressing_id")
+  nom        String   @db.NVarChar(120)
+  /// MONTANT (montant fixe) | POURCENTAGE (du sous-total)
+  type       String   @default("MONTANT") @db.VarChar(12)
+  valeur     Decimal  @db.Decimal(18, 2)
+  actif      Boolean  @default(true)
+  creeLe     DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  pressing             Pressing             @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  commandesSupplements CommandeSupplement[]
+
+  @@map("supplements")
+}
+
+// -----------------------------------------------------------------------------
+// 4. COMMANDES, VÊTEMENTS, QR CODES, PRODUCTION
+// -----------------------------------------------------------------------------
+
+/// Compteur de numéros de commande par pressing / agence / année
+/// (ex. PSC-MAR-2026-000125). Incrémenté dans une transaction.
+model CompteurCommande {
+  pressingId    Int @map("pressing_id")
+  agenceId      Int @map("agence_id")
+  annee         Int
+  dernierNumero Int @default(0) @map("dernier_numero")
+
+  pressing Pressing @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence   Agence   @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([pressingId, agenceId, annee])
+  @@map("compteurs_commandes")
+}
+
+/// En-tête de commande (dépôt d'un client).
+model Commande {
+  id                 Int       @id @default(autoincrement()) @map("commande_id")
+  pressingId         Int       @map("pressing_id")
+  agenceId           Int       @map("agence_id")
+  clientId           Int       @map("client_id")
+  /// RG-003 : unique dans un pressing
+  numero             String    @db.NVarChar(40)
+  deposeLe           DateTime  @default(dbgenerated("sysutcdatetime()")) @map("depose_le") @db.DateTime2
+  retraitPrevuLe     DateTime? @map("retrait_prevu_le") @db.DateTime2
+  /// NORMAL | EXPRESS
+  priorite           String    @default("NORMAL") @db.VarChar(12)
+  /// RECEIVED | IN_PROGRESS | READY | PARTIALLY_DELIVERED | DELIVERED | CANCELLED
+  statut             String    @default("RECEIVED") @db.VarChar(24)
+  sousTotal          Decimal   @default(0) @map("sous_total") @db.Decimal(18, 2)
+  montantSupplements Decimal   @default(0) @map("montant_supplements") @db.Decimal(18, 2)
+  montantRemise      Decimal   @default(0) @map("montant_remise") @db.Decimal(18, 2)
+  motifRemise        String?   @map("motif_remise") @db.NVarChar(300)
+  montantTotal       Decimal   @default(0) @map("montant_total") @db.Decimal(18, 2)
+  montantPaye        Decimal   @default(0) @map("montant_paye") @db.Decimal(18, 2)
+  /// Solde = total - payé (recalculé à chaque paiement ; contrôlé par CHECK)
+  solde              Decimal   @default(0) @db.Decimal(18, 2)
+  observations       String?   @db.NVarChar(500)
+  /// Personne qui récupère si différente du client (écran E09)
+  retireePar         String?   @map("retiree_par") @db.NVarChar(160)
+  remiseLe           DateTime? @map("remise_le") @db.DateTime2
+  annuleeLe          DateTime? @map("annulee_le") @db.DateTime2
+  motifAnnulation    String?   @map("motif_annulation") @db.NVarChar(300)
+  creeParId          Int       @map("cree_par")
+  creeLe             DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  modifieLe          DateTime  @updatedAt @map("modifie_le") @db.DateTime2
+
+  pressing     Pressing             @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence       Agence               @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  client       Client               @relation(fields: [clientId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creePar      Utilisateur          @relation("CommandeCreePar", fields: [creeParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vetements    Vetement[]
+  supplements  CommandeSupplement[]
+  qrCodes      QrCode[]
+  paiements    Paiement[]
+  reclamations Reclamation[]
+  livraisons   Livraison[]
+  impressions  Impression[]
+  retraits     Retrait[]
+
+  @@unique([pressingId, numero])
+  @@index([pressingId, statut, retraitPrevuLe])
+  @@index([pressingId, agenceId, deposeLe])
+  @@index([pressingId, clientId])
+  @@map("commandes")
+}
+
+/// Supplément appliqué à une commande (libellé et montant figés, RG-006).
+model CommandeSupplement {
+  id           Int     @id @default(autoincrement()) @map("commande_supplement_id")
+  pressingId   Int     @map("pressing_id")
+  commandeId   Int     @map("commande_id")
+  supplementId Int?    @map("supplement_id")
+  libelle      String  @db.NVarChar(120)
+  montant      Decimal @db.Decimal(18, 2)
+
+  commande   Commande    @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplement Supplement? @relation(fields: [supplementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, commandeId])
+  @@map("commandes_supplements")
+}
+
+/// Vêtement déposé = ligne de commande (RG-004 : identifiant propre + QR individuel).
+/// « 3 chemises » à la réception donnent 3 vêtements distincts.
+model Vetement {
+  id             Int       @id @default(autoincrement()) @map("vetement_id")
+  pressingId     Int       @map("pressing_id")
+  commandeId     Int       @map("commande_id")
+  /// Identifiant court lisible imprimé sur l'étiquette (ex. 000125-01)
+  code           String    @db.VarChar(30)
+  typeVetementId Int?      @map("type_vetement_id")
+  prestationId   Int?      @map("prestation_id")
+  /// Libellé figé (ex. « Chemise — Lavage + repassage »)
+  libelle        String    @db.NVarChar(200)
+  quantite       Int       @default(1)
+  /// RG-006 : prix copié au moment de la commande
+  prixUnitaire   Decimal   @map("prix_unitaire") @db.Decimal(18, 2)
+  montantLigne   Decimal   @map("montant_ligne") @db.Decimal(18, 2)
+  couleur        String?   @db.NVarChar(60)
+  marque         String?   @db.NVarChar(80)
+  taille         String?   @db.NVarChar(30)
+  observations   String?   @db.NVarChar(500)
+  defauts        String?   @db.NVarChar(500)
+  /// Circuit de production copié depuis la prestation
+  circuit        String?   @db.VarChar(400)
+  /// RECEIVED | SORTING | QUEUED | CLEANING | DRYING | IRONING | QUALITY_CHECK
+  /// | PACKAGING | READY | DELIVERED | ON_HOLD | CANCELLED
+  statut         String    @default("RECEIVED") @db.VarChar(24)
+  /// Date du dernier changement de statut (temps passé dans l'étape, atelier E06)
+  statutDepuis   DateTime  @default(dbgenerated("sysutcdatetime()")) @map("statut_depuis") @db.DateTime2
+  motifBlocage   String?   @map("motif_blocage") @db.NVarChar(300)
+  /// Emplacement physique (rayon, casier...)
+  emplacement    String?   @db.NVarChar(60)
+  remisLe        DateTime? @map("remis_le") @db.DateTime2
+  remisParId     Int?      @map("remis_par")
+  /// Retrait (remise au client) qui a rendu ce vêtement
+  retraitId      Int?      @map("retrait_id")
+  creeLe         DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  modifieLe      DateTime  @updatedAt @map("modifie_le") @db.DateTime2
+
+  commande     Commande              @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  typeVetement TypeVetement?         @relation(fields: [typeVetementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  prestation   Prestation?           @relation(fields: [prestationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  remisPar     Utilisateur?          @relation("VetementRemisPar", fields: [remisParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  retrait      Retrait?              @relation(fields: [retraitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  qrCodes      QrCode[]
+  evenements   EvenementProduction[]
+  photos       Photo[]
+  reclamations Reclamation[]
+
+  @@unique([pressingId, code])
+  @@index([pressingId, commandeId, statut])
+  @@index([pressingId, statut, statutDepuis])
+  @@map("vetements")
+}
+
+/// QR Code opaque (RG-005 : aucune donnée personnelle) d'une commande ou d'un
+/// vêtement (table « garment_tags » du cahier).
+model QrCode {
+  id         Int      @id @default(autoincrement()) @map("qr_code_id")
+  pressingId Int      @map("pressing_id")
+  vetementId Int?     @map("vetement_id")
+  commandeId Int?     @map("commande_id")
+  /// Jeton aléatoire de 32 caractères, globalement unique (RG-003)
+  jeton      String   @unique @db.Char(32)
+  /// COMMANDE | VETEMENT
+  type       String   @db.VarChar(12)
+  actif      Boolean  @default(true)
+  creeLe     DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  vetement Vetement? @relation(fields: [vetementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  commande Commande? @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, commandeId])
+  @@index([pressingId, vetementId])
+  @@map("qr_codes")
+}
+
+/// Historique de production d'un vêtement (RG-011 : jamais supprimé).
+model EvenementProduction {
+  id            Int      @id @default(autoincrement()) @map("evenement_id")
+  pressingId    Int      @map("pressing_id")
+  vetementId    Int      @map("vetement_id")
+  utilisateurId Int      @map("utilisateur_id")
+  agenceId      Int?     @map("agence_id")
+  ancienStatut  String?  @map("ancien_statut") @db.VarChar(24)
+  nouveauStatut String   @map("nouveau_statut") @db.VarChar(24)
+  /// SCAN | MANUEL
+  source        String   @default("MANUEL") @db.VarChar(10)
+  commentaire   String?  @db.NVarChar(500)
+  survenuLe     DateTime @default(dbgenerated("sysutcdatetime()")) @map("survenu_le") @db.DateTime2
+
+  vetement    Vetement    @relation(fields: [vetementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence      Agence?     @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, vetementId, survenuLe(sort: Desc)])
+  @@map("evenements_production")
+}
+
+/// Photo d'état d'un vêtement ou pièce jointe d'une réclamation.
+model Photo {
+  id            Int      @id @default(autoincrement()) @map("photo_id")
+  pressingId    Int      @map("pressing_id")
+  vetementId    Int?     @map("vetement_id")
+  reclamationId Int?     @map("reclamation_id")
+  /// Clé du fichier dans le stockage privé (jamais une URL publique)
+  cleFichier    String   @map("cle_fichier") @db.NVarChar(300)
+  typeMime      String?  @map("type_mime") @db.VarChar(60)
+  /// RECEPTION | DEFAUT | RECLAMATION | REMISE
+  type          String   @db.VarChar(20)
+  /// Taille du fichier enregistré (après compression dans le navigateur)
+  tailleOctets  Int?     @map("taille_octets")
+  /// Légende facultative (ex. « tache sur le col »)
+  legende       String?  @db.NVarChar(200)
+  creeParId     Int      @map("cree_par")
+  creeLe        DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  vetement    Vetement?    @relation(fields: [vetementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reclamation Reclamation? @relation(fields: [reclamationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creePar     Utilisateur  @relation(fields: [creeParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, vetementId])
+  @@index([pressingId, reclamationId])
+  @@map("photos")
+}
+
+// -----------------------------------------------------------------------------
+// 5. CAISSE ET PAIEMENTS
+// -----------------------------------------------------------------------------
+
+/// Session de caisse d'un utilisateur dans une agence (ouverture → clôture).
+model SessionCaisse {
+  id             Int       @id @default(autoincrement()) @map("session_caisse_id")
+  pressingId     Int       @map("pressing_id")
+  agenceId       Int       @map("agence_id")
+  utilisateurId  Int       @map("utilisateur_id")
+  ouverteLe      DateTime  @default(dbgenerated("sysutcdatetime()")) @map("ouverte_le") @db.DateTime2
+  fondDeCaisse   Decimal   @default(0) @map("fond_de_caisse") @db.Decimal(18, 2)
+  clotureeLe     DateTime? @map("cloturee_le") @db.DateTime2
+  /// Montant attendu en espèces à la clôture (calculé)
+  montantAttendu Decimal?  @map("montant_attendu") @db.Decimal(18, 2)
+  /// Montant compté physiquement
+  montantCompte  Decimal?  @map("montant_compte") @db.Decimal(18, 2)
+  /// OUVERTE | CLOTUREE
+  statut         String    @default("OUVERTE") @db.VarChar(10)
+  observations   String?   @db.NVarChar(500)
+
+  pressing    Pressing    @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence      Agence      @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paiements   Paiement[]
+
+  @@index([pressingId, agenceId, utilisateurId, statut])
+  @@map("sessions_caisse")
+}
+
+/// Paiement, avance ou remboursement (montant toujours positif ; type = REMBOURSEMENT).
+model Paiement {
+  id              Int       @id @default(autoincrement()) @map("paiement_id")
+  pressingId      Int       @map("pressing_id")
+  commandeId      Int       @map("commande_id")
+  sessionCaisseId Int?      @map("session_caisse_id")
+  /// PAIEMENT | REMBOURSEMENT
+  type            String    @default("PAIEMENT") @db.VarChar(14)
+  montant         Decimal   @db.Decimal(18, 2)
+  /// ESPECES | MOBILE_MONEY | CARTE | AUTRE
+  moyen           String    @db.VarChar(20)
+  reference       String?   @db.NVarChar(100)
+  /// Espèces : somme remise par le client (la monnaie rendue = reçu - montant)
+  montantRecu     Decimal?  @map("montant_recu") @db.Decimal(18, 2)
+  /// Motif obligatoire pour un remboursement (RG-008)
+  motif           String?   @db.NVarChar(300)
+  autoriseParId   Int?      @map("autorise_par")
+  recuParId       Int       @map("recu_par")
+  payeLe          DateTime  @default(dbgenerated("sysutcdatetime()")) @map("paye_le") @db.DateTime2
+  /// CONFIRME | ANNULE
+  statut          String    @default("CONFIRME") @db.VarChar(10)
+  annuleLe        DateTime? @map("annule_le") @db.DateTime2
+  motifAnnulation String?   @map("motif_annulation") @db.NVarChar(300)
+
+  commande      Commande       @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sessionCaisse SessionCaisse? @relation(fields: [sessionCaisseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  recuPar       Utilisateur    @relation("PaiementRecuPar", fields: [recuParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  retraits      Retrait[]
+
+  @@index([pressingId, commandeId, payeLe])
+  @@index([pressingId, payeLe])
+  @@map("paiements")
+}
+
+/// Clés d'idempotence (§11.1) : une même requête de création financière
+/// rejouée (double clic, réseau instable) renvoie le résultat déjà créé.
+/// Remise de vêtements au client (écran E09, §4.4). Une commande peut avoir
+/// plusieurs retraits (retrait partiel, RG-010).
+model Retrait {
+  id           Int      @id @default(autoincrement()) @map("retrait_id")
+  pressingId   Int      @map("pressing_id")
+  commandeId   Int      @map("commande_id")
+  agenceId     Int      @map("agence_id")
+  remisParId   Int      @map("remis_par")
+  /// Personne qui récupère, si différente du client
+  retireePar   String?  @map("retiree_par") @db.NVarChar(160)
+  remisLe      DateTime @default(dbgenerated("sysutcdatetime()")) @map("remis_le") @db.DateTime2
+  /// Paiement encaissé au moment du retrait, s'il y en a un
+  paiementId   Int?     @map("paiement_id")
+  /// Solde restant dû après le retrait (> 0 seulement avec autorisation)
+  soldeRestant Decimal  @default(0) @map("solde_restant") @db.Decimal(18, 2)
+  /// Motif de l'autorisation exceptionnelle (remise sans solde réglé)
+  motifCredit  String?  @map("motif_credit") @db.NVarChar(300)
+  /// COMPTOIR (la livraison viendra avec le module Livraisons)
+  mode         String   @default("COMPTOIR") @db.VarChar(12)
+
+  commande  Commande    @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence    Agence      @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  remisPar  Utilisateur @relation("RetraitRemisPar", fields: [remisParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paiement  Paiement?   @relation(fields: [paiementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vetements Vetement[]
+
+  @@index([pressingId, commandeId])
+  @@index([pressingId, remisLe])
+  @@map("retraits")
+}
+
+model CleIdempotence {
+  pressingId Int      @map("pressing_id")
+  cle        String   @db.VarChar(80)
+  /// Route concernée, ex. POST /commandes
+  portee     String   @db.VarChar(80)
+  /// Identifiant de l'objet créé (commande, paiement...)
+  resultatId String?  @map("resultat_id") @db.VarChar(80)
+  creeLe     DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  pressing Pressing @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([pressingId, cle])
+  @@map("cles_idempotence")
+}
+
+// -----------------------------------------------------------------------------
+// 6. RÉCLAMATIONS ET LIVRAISONS
+// -----------------------------------------------------------------------------
+
+model Reclamation {
+  id            Int       @id @default(autoincrement()) @map("reclamation_id")
+  pressingId    Int       @map("pressing_id")
+  agenceId      Int?      @map("agence_id")
+  commandeId    Int       @map("commande_id")
+  vetementId    Int?      @map("vetement_id")
+  /// DOMMAGE | PERTE | RETARD | QUALITE | FACTURATION | AUTRE
+  type          String    @db.VarChar(20)
+  description   String    @db.NVarChar(1000)
+  /// OUVERTE | EN_COURS | RESOLUE | REJETEE | CLOTUREE
+  statut        String    @default("OUVERTE") @db.VarChar(16)
+  decision      String?   @db.NVarChar(1000)
+  responsableId Int?      @map("responsable_id")
+  creeParId     Int       @map("cree_par")
+  creeLe        DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  clotureeLe    DateTime? @map("cloturee_le") @db.DateTime2
+
+  pressing    Pressing     @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence      Agence?      @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  commande    Commande     @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vetement    Vetement?    @relation(fields: [vetementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  responsable Utilisateur? @relation("ReclamationResponsable", fields: [responsableId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creePar     Utilisateur  @relation("ReclamationCreePar", fields: [creeParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  photos      Photo[]
+  suivis      SuiviReclamation[]
+
+  @@index([pressingId, statut, creeLe])
+  @@index([pressingId, commandeId])
+  @@map("reclamations")
+}
+
+/// Historique d'une réclamation (écran E10 « clôture avec historique ») :
+/// création, prise en charge, commentaire, décision, clôture. Jamais supprimé.
+model SuiviReclamation {
+  id            Int      @id @default(autoincrement()) @map("suivi_id")
+  pressingId    Int      @map("pressing_id")
+  reclamationId Int      @map("reclamation_id")
+  utilisateurId Int      @map("utilisateur_id")
+  /// null pour un simple commentaire
+  ancienStatut  String?  @map("ancien_statut") @db.VarChar(16)
+  nouveauStatut String?  @map("nouveau_statut") @db.VarChar(16)
+  commentaire   String?  @db.NVarChar(1000)
+  creeLe        DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  reclamation Reclamation @relation(fields: [reclamationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, reclamationId, creeLe])
+  @@map("suivis_reclamations")
+}
+
+model Livraison {
+  id           Int       @id @default(autoincrement()) @map("livraison_id")
+  pressingId   Int       @map("pressing_id")
+  commandeId   Int       @map("commande_id")
+  adresse      String    @db.NVarChar(300)
+  livreurId    Int?      @map("livreur_id")
+  /// PLANIFIEE | EN_COURS | LIVREE | ECHEC | ANNULEE
+  statut       String    @default("PLANIFIEE") @db.VarChar(16)
+  frais        Decimal   @default(0) @db.Decimal(18, 2)
+  prevueLe     DateTime? @map("prevue_le") @db.DateTime2
+  livreeLe     DateTime? @map("livree_le") @db.DateTime2
+  observations String?   @db.NVarChar(500)
+  creeLe       DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  commande Commande     @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  livreur  Utilisateur? @relation(fields: [livreurId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, livreurId, statut])
+  @@map("livraisons")
+}
+
+// -----------------------------------------------------------------------------
+// 7. IMPRESSION
+// -----------------------------------------------------------------------------
+
+model Imprimante {
+  id            Int      @id @default(autoincrement()) @map("imprimante_id")
+  pressingId    Int      @map("pressing_id")
+  agenceId      Int      @map("agence_id")
+  nom           String   @db.NVarChar(120)
+  /// TICKET (80 mm) | ETIQUETTE
+  usage         String   @default("TICKET") @db.VarChar(10)
+  /// AGENT_LOCAL | RESEAU | USB | BLUETOOTH | NAVIGATEUR
+  typeConnexion String   @map("type_connexion") @db.VarChar(20)
+  /// Adresse IP:port, nom de l'imprimante Windows, adresse Bluetooth...
+  adresse       String?  @db.NVarChar(200)
+  largeurPapier Int      @default(80) @map("largeur_papier")
+  parDefaut     Boolean  @default(false) @map("par_defaut")
+  actif         Boolean  @default(true)
+  creeLe        DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  pressing    Pressing     @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence      Agence       @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  impressions Impression[]
+
+  @@map("imprimantes")
+}
+
+/// Suivi des impressions et réimpressions (RG-012 : DUPLICATA + référence initiale).
+model Impression {
+  id                    Int       @id @default(autoincrement()) @map("impression_id")
+  pressingId            Int       @map("pressing_id")
+  imprimanteId          Int?      @map("imprimante_id")
+  commandeId            Int?      @map("commande_id")
+  /// TICKET_DEPOT | RECU_PAIEMENT | RECU_RETRAIT | BON_INTERNE | ETIQUETTE_VETEMENT | CLOTURE_CAISSE
+  typeDocument          String    @map("type_document") @db.VarChar(24)
+  /// Référence de l'objet imprimé (paiement, vêtement...) si autre que la commande
+  referenceId           String?   @map("reference_id") @db.VarChar(80)
+  /// EN_ATTENTE | IMPRIME | ECHEC
+  statut                String    @default("EN_ATTENTE") @db.VarChar(10)
+  /// 1 = original ; >1 = duplicata
+  numeroCopie           Int       @default(1) @map("numero_copie")
+  impressionOriginaleId Int?      @map("impression_originale_id")
+  messageErreur         String?   @map("message_erreur") @db.NVarChar(500)
+  demandeeParId         Int       @map("demandee_par")
+  creeLe                DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  imprimeLe             DateTime? @map("imprime_le") @db.DateTime2
+
+  imprimante  Imprimante? @relation(fields: [imprimanteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  commande    Commande?   @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  demandeePar Utilisateur @relation(fields: [demandeeParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([pressingId, commandeId, typeDocument])
+  @@map("impressions")
+}
+
+// -----------------------------------------------------------------------------
+// 8. TRAÇABILITÉ
+// -----------------------------------------------------------------------------
+
+/// Journal d'audit : connexions, statuts, paiements, remboursements, paramétrage...
+model JournalAudit {
+  id            Int      @id @default(autoincrement()) @map("journal_id")
+  pressingId    Int?     @map("pressing_id")
+  utilisateurId Int?     @map("utilisateur_id")
+  action        String   @db.NVarChar(80)
+  entite        String   @db.NVarChar(80)
+  entiteId      String?  @map("entite_id") @db.NVarChar(80)
+  details       String?  @db.NVarChar(Max)
+  adresseIp     String?  @map("adresse_ip") @db.VarChar(64)
+  creeLe        DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+
+  @@index([pressingId, creeLe(sort: Desc)])
+  @@index([entite, entiteId])
+  @@map("journal_audit")
+}

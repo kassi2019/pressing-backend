@@ -1,0 +1,283 @@
+/**
+ * =============================================================================
+ * ADMINISTRATION DE LA PLATEFORME (éditeur SaaS) — /api/admin/... (écran E15)
+ * =============================================================================
+ *   GET   /admin/pressings                    liste des pressings + abonnement en cours
+ *   POST  /admin/pressings                    créer un pressing avec sa 1re agence,
+ *                                             son gérant et son abonnement
+ *   PATCH /admin/pressings/:id                modifier les informations
+ *   POST  /admin/pressings/:id/suspendre      suspendre (motif obligatoire)
+ *   POST  /admin/pressings/:id/reactiver      réactiver
+ *   POST  /admin/pressings/:id/abonnements    nouvel abonnement (renouvellement)
+ *   (formules d'abonnement : voir formules/formules.module.ts)
+ *
+ * Réservé aux administrateurs de la plateforme. Toutes les actions sont
+ * tracées dans le journal d'audit (cahier §5.1).
+ * =============================================================================
+ */
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Injectable,
+  Module,
+  NotFoundException,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
+import { Type } from 'class-transformer';
+import { IsDateString, IsEmail, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
+import { PERMISSIONS } from '../common/permissions';
+import { STATUT_ABONNEMENT, STATUT_COMMANDE, STATUT_PRESSING } from '../common/constantes';
+import { conditionsFormule, debutDuMois } from '../common/abonnement';
+import { avecMessage } from '../common/reponse';
+import { prochainMatricule } from '../common/matricule';
+import { MESSAGE_MOT_DE_PASSE, REGLE_MOT_DE_PASSE } from '../auth/auth.dto';
+import { Permissions, UtilisateurCourant } from '../auth/decorateurs';
+import { UtilisateurConnecte } from '../auth/utilisateur-connecte';
+
+class AgenceInitialeDto {
+  @IsString() @Matches(/^[A-Za-z0-9]{2,10}$/, { message: "Code d'agence : 2 à 10 lettres ou chiffres" }) code!: string;
+  @IsString() @IsNotEmpty({ message: "Le nom de l'agence est obligatoire" }) @MaxLength(120) nom!: string;
+  @IsOptional() @IsString() @MaxLength(300) adresse?: string;
+  @IsOptional() @IsString() @MaxLength(30) telephone?: string;
+}
+
+class GerantInitialDto {
+  @IsString() @IsNotEmpty({ message: 'Le nom du gérant est obligatoire' }) @MaxLength(80) nom!: string;
+  @IsOptional() @IsString() @MaxLength(120) prenoms?: string;
+  @IsOptional() @IsString() @MaxLength(30) telephone?: string;
+  @IsOptional() @IsEmail({}, { message: 'E-mail du gérant invalide' }) email?: string;
+  @IsString() @Matches(REGLE_MOT_DE_PASSE, { message: MESSAGE_MOT_DE_PASSE }) motDePasse!: string;
+}
+
+class InfosPressingDto {
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(160) nom?: string;
+  @IsOptional() @IsString() @MaxLength(200) raisonSociale?: string;
+  @IsOptional() @IsString() @MaxLength(30) telephone?: string;
+  @IsOptional() @IsEmail({}, { message: 'Adresse e-mail invalide' }) email?: string;
+  @IsOptional() @IsString() @MaxLength(300) adresse?: string;
+}
+
+export class CreerPressingDto extends InfosPressingDto {
+  @IsString()
+  @Matches(/^[A-Za-z]{2,6}$/, { message: 'Le code du pressing doit faire 2 à 6 lettres (ex. PSC)' })
+  code!: string;
+
+  @IsString() @IsNotEmpty({ message: 'Le nom du pressing est obligatoire' }) @MaxLength(160) declare nom: string;
+
+  @IsInt({ message: "Choisissez une formule d'abonnement" }) formuleId!: number;
+  @IsOptional() @IsDateString() finAbonnementLe?: string;
+
+  @ValidateNested() @Type(() => AgenceInitialeDto) agence!: AgenceInitialeDto;
+  @ValidateNested() @Type(() => GerantInitialDto) gerant!: GerantInitialDto;
+}
+
+export class MotifDto {
+  @IsString() @IsNotEmpty({ message: 'Le motif est obligatoire' }) @MaxLength(300) motif!: string;
+}
+
+export class NouvelAbonnementDto {
+  @IsInt({ message: 'Formule invalide' }) formuleId!: number;
+  @IsDateString() debutLe!: string;
+  @IsOptional() @IsDateString() finLe?: string;
+  @IsOptional() @IsString() @MaxLength(500) notes?: string;
+}
+
+@Injectable()
+export class PressingsService {
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
+
+  async lister() {
+    const maintenant = new Date();
+    const commandesDuMois = await this.prisma.commande.groupBy({
+      by: ['pressingId'],
+      where: { deposeLe: { gte: debutDuMois(maintenant) }, statut: { not: STATUT_COMMANDE.CANCELLED } },
+      _count: true,
+    });
+    const parPressing = new Map(commandesDuMois.map((c) => [c.pressingId, c._count]));
+    const pressings = await this.prisma.pressing.findMany({
+      orderBy: { nom: 'asc' },
+      include: {
+        // Comptés comme les limites de la formule : agences et utilisateurs actifs
+        _count: { select: { agences: { where: { actif: true } }, utilisateurs: { where: { actif: true } }, commandes: true } },
+        abonnements: { orderBy: { debutLe: 'desc' }, take: 1, include: { formule: { select: { code: true, libelle: true } } } },
+      },
+    });
+    return pressings.map(({ abonnements, _count, ...p }) => {
+      const abonnement = abonnements[0] ?? null;
+      const abonnementValide =
+        !!abonnement &&
+        abonnement.statut === STATUT_ABONNEMENT.ACTIF &&
+        abonnement.debutLe <= maintenant &&
+        (!abonnement.finLe || abonnement.finLe >= maintenant);
+      return { ...p, nombres: { ..._count, commandesDuMois: parPressing.get(p.id) ?? 0 }, abonnement, abonnementValide };
+    });
+  }
+
+  async creer(admin: UtilisateurConnecte, dto: CreerPressingDto) {
+    const formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
+    if (!formule) throw new BadRequestException("Formule d'abonnement invalide");
+
+    const resultat = await this.prisma.$transaction(async (tx) => {
+      const pressing = await tx.pressing.create({
+        data: {
+          code: dto.code.toUpperCase(),
+          nom: dto.nom,
+          raisonSociale: dto.raisonSociale,
+          telephone: dto.telephone,
+          email: dto.email,
+          adresse: dto.adresse,
+        },
+      });
+      const agence = await tx.agence.create({
+        data: { ...dto.agence, code: dto.agence.code.toUpperCase(), pressingId: pressing.id },
+      });
+      const roleGerant = await tx.role.findFirstOrThrow({ where: { pressingId: null, code: 'GERANT' } });
+      const matricule = await prochainMatricule(tx, pressing.id);
+      const gerant = await tx.utilisateur.create({
+        data: {
+          pressingId: pressing.id,
+          matricule,
+          nom: dto.gerant.nom,
+          prenoms: dto.gerant.prenoms,
+          telephone: dto.gerant.telephone,
+          email: dto.gerant.email,
+          motDePasseHash: await bcrypt.hash(dto.gerant.motDePasse, 10),
+          doitChangerMdp: true,
+          remiseMaxPct: 100,
+          utilisateursRoles: { create: { roleId: roleGerant.id, pressingId: pressing.id } },
+        },
+        select: { id: true, matricule: true },
+      });
+      await tx.abonnement.create({
+        data: {
+          pressingId: pressing.id,
+          formuleId: formule.id,
+          ...conditionsFormule(formule),
+          debutLe: new Date(),
+          finLe: dto.finAbonnementLe ? new Date(dto.finAbonnementLe) : null,
+        },
+      });
+      return { pressing, agence, gerant };
+    });
+
+    await this.audit.enregistrer({
+      pressingId: resultat.pressing.id,
+      utilisateurId: admin.id,
+      action: 'CREATION_PRESSING',
+      entite: 'Pressing',
+      entiteId: String(resultat.pressing.id),
+      details: { code: resultat.pressing.code, formule: formule.code, gerant: resultat.gerant.matricule },
+    });
+    return resultat;
+  }
+
+  async modifier(admin: UtilisateurConnecte, id: number, dto: InfosPressingDto) {
+    await this.trouver(id);
+    const pressing = await this.prisma.pressing.update({ where: { id }, data: dto });
+    await this.audit.enregistrer({ pressingId: id, utilisateurId: admin.id, action: 'MODIFICATION', entite: 'Pressing', entiteId: String(id), details: dto });
+    return pressing;
+  }
+
+  async changerStatut(admin: UtilisateurConnecte, id: number, statut: string, motif?: string) {
+    const pressing = await this.trouver(id);
+    if (pressing.statut === statut) return pressing;
+    const modifie = await this.prisma.pressing.update({ where: { id }, data: { statut } });
+    await this.audit.enregistrer({
+      pressingId: id,
+      utilisateurId: admin.id,
+      action: statut === STATUT_PRESSING.SUSPENDU ? 'SUSPENSION' : 'REACTIVATION',
+      entite: 'Pressing',
+      entiteId: String(id),
+      details: { ancienStatut: pressing.statut, motif },
+    });
+    return modifie;
+  }
+
+  async ajouterAbonnement(admin: UtilisateurConnecte, id: number, dto: NouvelAbonnementDto) {
+    await this.trouver(id);
+    const formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
+    if (!formule) throw new BadRequestException("Formule d'abonnement invalide ou désactivée");
+    const debutLe = new Date(dto.debutLe);
+    const finLe = dto.finLe ? new Date(dto.finLe) : null;
+    if (finLe && finLe <= debutLe) throw new BadRequestException('La date de fin doit être après la date de début');
+
+    const abonnement = await this.prisma.$transaction(async (tx) => {
+      // L'abonnement précédent encore actif est clôturé
+      await tx.abonnement.updateMany({
+        where: { pressingId: id, statut: STATUT_ABONNEMENT.ACTIF },
+        data: { statut: STATUT_ABONNEMENT.EXPIRE },
+      });
+      return tx.abonnement.create({
+        // Prix et limites de la formule copiés dans l'abonnement (voir common/abonnement.ts)
+        data: { pressingId: id, formuleId: formule.id, ...conditionsFormule(formule), debutLe, finLe, notes: dto.notes },
+        include: { formule: { select: { code: true, libelle: true } } },
+      });
+    });
+    await this.audit.enregistrer({ pressingId: id, utilisateurId: admin.id, action: 'NOUVEL_ABONNEMENT', entite: 'Abonnement', entiteId: String(abonnement.id), details: dto });
+    return abonnement;
+  }
+
+  private async trouver(id: number) {
+    const pressing = await this.prisma.pressing.findUnique({ where: { id } });
+    if (!pressing) throw new NotFoundException('Pressing introuvable');
+    return pressing;
+  }
+}
+
+@Controller('admin')
+@Permissions(PERMISSIONS.PLATEFORME_PRESSINGS.code)
+export class PressingsController {
+  constructor(
+    private service: PressingsService,
+    private prisma: PrismaService,
+  ) {}
+
+  @Get('pressings')
+  lister() {
+    return this.service.lister();
+  }
+
+  @Post('pressings')
+  async creer(@Body() dto: CreerPressingDto, @UtilisateurCourant() u: UtilisateurConnecte) {
+    const r = await this.service.creer(u, dto);
+    return avecMessage(r, `Pressing créé. Matricule du gérant : ${r.gerant.matricule}`);
+  }
+
+  @Patch('pressings/:id')
+  async modifier(@Param('id', ParseIntPipe) id: number, @Body() dto: InfosPressingDto, @UtilisateurCourant() u: UtilisateurConnecte) {
+    return avecMessage(await this.service.modifier(u, id, dto), 'Pressing modifié');
+  }
+
+  @Post('pressings/:id/suspendre')
+  @HttpCode(200)
+  async suspendre(@Param('id', ParseIntPipe) id: number, @Body() dto: MotifDto, @UtilisateurCourant() u: UtilisateurConnecte) {
+    return avecMessage(await this.service.changerStatut(u, id, STATUT_PRESSING.SUSPENDU, dto.motif), 'Pressing suspendu');
+  }
+
+  @Post('pressings/:id/reactiver')
+  @HttpCode(200)
+  async reactiver(@Param('id', ParseIntPipe) id: number, @UtilisateurCourant() u: UtilisateurConnecte) {
+    return avecMessage(await this.service.changerStatut(u, id, STATUT_PRESSING.ACTIF), 'Pressing réactivé');
+  }
+
+  @Post('pressings/:id/abonnements')
+  @Permissions(PERMISSIONS.PLATEFORME_ABONNEMENTS.code)
+  async abonnement(@Param('id', ParseIntPipe) id: number, @Body() dto: NouvelAbonnementDto, @UtilisateurCourant() u: UtilisateurConnecte) {
+    return avecMessage(await this.service.ajouterAbonnement(u, id, dto), 'Abonnement enregistré');
+  }
+}
+
+@Module({ controllers: [PressingsController], providers: [PressingsService] })
+export class PressingsModule {}
