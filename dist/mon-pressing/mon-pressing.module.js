@@ -115,7 +115,10 @@ let MonPressingController = class MonPressingController {
                 maxCommandesParMois: enCours.maxCommandesParMois,
             }
             : null;
-        return { ...pressing, formule, dernierAbonnement: abonnement, utilisation: { agences, utilisateurs, commandesDuMois } };
+        return {
+            ...pressing, formule, dernierAbonnement: abonnement, utilisation: { agences, utilisateurs, commandesDuMois },
+            abonnementsActifs: (0, abonnement_1.abonnementsActifs)(),
+        };
     }
     async modifier(dto, u) {
         const pressingId = (0, utilisateur_connecte_1.exigerPressing)(u);

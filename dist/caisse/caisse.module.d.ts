@@ -40,6 +40,7 @@ export declare class CaisseService {
                 modifieLe: Date;
                 libelle: string;
                 observations: string | null;
+                circuit: string | null;
                 commandeId: number;
                 typeVetementId: number | null;
                 prestationId: number | null;
@@ -50,7 +51,6 @@ export declare class CaisseService {
                 marque: string | null;
                 taille: string | null;
                 defauts: string | null;
-                circuit: string | null;
                 statutDepuis: Date;
                 motifBlocage: string | null;
                 emplacement: string | null;
@@ -226,6 +226,7 @@ export declare class CaisseService {
                 modifieLe: Date;
                 libelle: string;
                 observations: string | null;
+                circuit: string | null;
                 commandeId: number;
                 typeVetementId: number | null;
                 prestationId: number | null;
@@ -236,7 +237,6 @@ export declare class CaisseService {
                 marque: string | null;
                 taille: string | null;
                 defauts: string | null;
-                circuit: string | null;
                 statutDepuis: Date;
                 motifBlocage: string | null;
                 emplacement: string | null;
@@ -767,6 +767,7 @@ export declare class PaiementsController {
                 modifieLe: Date;
                 libelle: string;
                 observations: string | null;
+                circuit: string | null;
                 commandeId: number;
                 typeVetementId: number | null;
                 prestationId: number | null;
@@ -777,7 +778,6 @@ export declare class PaiementsController {
                 marque: string | null;
                 taille: string | null;
                 defauts: string | null;
-                circuit: string | null;
                 statutDepuis: Date;
                 motifBlocage: string | null;
                 emplacement: string | null;
@@ -953,6 +953,7 @@ export declare class PaiementsController {
                 modifieLe: Date;
                 libelle: string;
                 observations: string | null;
+                circuit: string | null;
                 commandeId: number;
                 typeVetementId: number | null;
                 prestationId: number | null;
@@ -963,7 +964,6 @@ export declare class PaiementsController {
                 marque: string | null;
                 taille: string | null;
                 defauts: string | null;
-                circuit: string | null;
                 statutDepuis: Date;
                 motifBlocage: string | null;
                 emplacement: string | null;

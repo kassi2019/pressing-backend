@@ -18,4 +18,9 @@ export declare class PressingActifGuard implements CanActivate {
     constructor(reflector: Reflector, prisma: PrismaService);
     canActivate(context: ExecutionContext): Promise<boolean>;
 }
+export declare class CircuitGuard implements CanActivate {
+    private reflector;
+    constructor(reflector: Reflector);
+    canActivate(context: ExecutionContext): boolean;
+}
 export {};

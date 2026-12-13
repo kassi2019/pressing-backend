@@ -9,13 +9,14 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PressingActifGuard = exports.PermissionsGuard = exports.JwtAuthGuard = void 0;
+exports.CircuitGuard = exports.PressingActifGuard = exports.PermissionsGuard = exports.JwtAuthGuard = void 0;
 const common_1 = require("@nestjs/common");
 const core_1 = require("@nestjs/core");
 const passport_1 = require("@nestjs/passport");
 const prisma_service_1 = require("../prisma/prisma.service");
 const constantes_1 = require("../common/constantes");
 const decorateurs_1 = require("./decorateurs");
+const abonnement_1 = require("../common/abonnement");
 const lireEtiquette = (reflector, cle, context) => reflector.getAllAndOverride(cle, [context.getHandler(), context.getClass()]);
 let JwtAuthGuard = class JwtAuthGuard extends (0, passport_1.AuthGuard)('jwt') {
     constructor(reflector) {
@@ -73,6 +74,8 @@ let PressingActifGuard = class PressingActifGuard {
         if (utilisateur.pressing.statut !== constantes_1.STATUT_PRESSING.ACTIF) {
             throw new common_1.ForbiddenException('Votre pressing est suspendu : consultation uniquement. Contactez le support pour réactiver votre abonnement.');
         }
+        if (!(0, abonnement_1.abonnementsActifs)())
+            return true;
         const maintenant = new Date();
         const abonnementValide = await this.prisma.abonnement.findFirst({
             where: {
@@ -95,4 +98,23 @@ exports.PressingActifGuard = PressingActifGuard = __decorate([
     __metadata("design:paramtypes", [core_1.Reflector,
         prisma_service_1.PrismaService])
 ], PressingActifGuard);
+let CircuitGuard = class CircuitGuard {
+    constructor(reflector) {
+        this.reflector = reflector;
+    }
+    canActivate(context) {
+        if (!lireEtiquette(this.reflector, decorateurs_1.CLE_CIRCUIT_COMPLET, context))
+            return true;
+        const utilisateur = context.switchToHttp().getRequest().user;
+        if (utilisateur?.pressing?.modeCircuit === constantes_1.MODE_CIRCUIT.SIMPLE) {
+            throw new common_1.ForbiddenException("Fonction non disponible : votre pressing est en circuit simple (dépôt → retrait).");
+        }
+        return true;
+    }
+};
+exports.CircuitGuard = CircuitGuard;
+exports.CircuitGuard = CircuitGuard = __decorate([
+    (0, common_1.Injectable)(),
+    __metadata("design:paramtypes", [core_1.Reflector])
+], CircuitGuard);
 //# sourceMappingURL=gardes.js.map

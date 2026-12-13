@@ -321,6 +321,7 @@ let VetementsController = class VetementsController {
 exports.VetementsController = VetementsController;
 __decorate([
     (0, common_1.Get)('atelier'),
+    (0, decorateurs_1.CircuitComplet)(),
     (0, decorateurs_1.Permissions)(permissions_1.PERMISSIONS.PRODUCTION_VOIR.code),
     __param(0, (0, common_1.Query)()),
     __param(1, (0, decorateurs_1.UtilisateurCourant)()),
@@ -348,6 +349,7 @@ __decorate([
 ], VetementsController.prototype, "fiche", null);
 __decorate([
     (0, common_1.Post)('vetements/:id/statut'),
+    (0, decorateurs_1.CircuitComplet)(),
     (0, decorateurs_1.Permissions)(permissions_1.PERMISSIONS.PRODUCTION_MODIFIER.code),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
@@ -367,6 +369,7 @@ __decorate([
 ], VetementsController.prototype, "scan", null);
 __decorate([
     (0, common_1.Patch)('vetements/:id'),
+    (0, decorateurs_1.CircuitComplet)(),
     (0, decorateurs_1.Permissions)(permissions_1.PERMISSIONS.PRODUCTION_MODIFIER.code),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),

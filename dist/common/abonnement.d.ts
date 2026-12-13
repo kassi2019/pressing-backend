@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 type Client = Prisma.TransactionClient;
+export declare const abonnementsActifs: () => boolean;
 export declare function conditionsFormule(formule: {
     prixMensuel: Prisma.Decimal | number;
     maxAgences: number | null;

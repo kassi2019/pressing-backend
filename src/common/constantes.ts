@@ -18,6 +18,17 @@ export const STATUT_PRESSING = {
   FERME: 'FERME', // plus aucune connexion possible
 } as const;
 
+/**
+ * Circuit de traitement d'un pressing (réglage général, « Mon pressing ») :
+ *   SIMPLE  : dépôt → retrait, sans atelier (une personne saisit tout) ;
+ *   COMPLET : dépôt → atelier (tri, lavage, repassage…) → prêt → retrait.
+ */
+export const MODE_CIRCUIT = {
+  SIMPLE: 'SIMPLE',
+  COMPLET: 'COMPLET',
+} as const;
+export type ModeCircuit = (typeof MODE_CIRCUIT)[keyof typeof MODE_CIRCUIT];
+
 /** Statut d'un abonnement. */
 export const STATUT_ABONNEMENT = {
   ACTIF: 'ACTIF',

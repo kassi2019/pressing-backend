@@ -34,13 +34,14 @@ let TableauDeBordController = class TableauDeBordController {
         debutJour.setUTCHours(0, 0, 0, 0);
         const maintenant = new Date();
         const filtreCommande = { pressingId, agenceId: { in: agences } };
-        const [commandesDuJour, vetementsEnProduction, commandesPretes, commandesEnRetard, paiementsDuJour, urgentes, bloques] = await Promise.all([
+        const [commandesDuJour, vetementsEnProduction, commandesPretes, commandesEnRetard, commandesEnAttente, paiementsDuJour, urgentes, bloques] = await Promise.all([
             this.prisma.commande.count({ where: { ...filtreCommande, deposeLe: { gte: debutJour }, statut: { not: constantes_1.STATUT_COMMANDE.CANCELLED } } }),
             this.prisma.vetement.count({ where: { pressingId, statut: { in: constantes_1.STATUTS_EN_PRODUCTION }, commande: { agenceId: { in: agences } } } }),
             this.prisma.commande.count({ where: { ...filtreCommande, statut: constantes_1.STATUT_COMMANDE.READY } }),
             this.prisma.commande.count({
                 where: { ...filtreCommande, retraitPrevuLe: { lt: maintenant }, statut: { in: [constantes_1.STATUT_COMMANDE.RECEIVED, constantes_1.STATUT_COMMANDE.IN_PROGRESS] } },
             }),
+            this.prisma.commande.count({ where: { ...filtreCommande, statut: { in: STATUTS_COMMANDE_OUVERTE } } }),
             this.prisma.paiement.groupBy({
                 by: ['moyen', 'type'],
                 where: { pressingId, statut: 'CONFIRME', payeLe: { gte: debutJour }, commande: { agenceId: { in: agences } } },
@@ -76,7 +77,7 @@ let TableauDeBordController = class TableauDeBordController {
             totalEncaisse += montant;
         }
         return {
-            cartes: { commandesDuJour, vetementsEnProduction, commandesPretes, commandesEnRetard, totalEncaisse },
+            cartes: { commandesDuJour, vetementsEnProduction, commandesPretes, commandesEnRetard, commandesEnAttente, totalEncaisse },
             encaissementsParMoyen: encaissements,
             ventes7Jours: await this.ventes7Jours(pressingId, agences),
             commandesUrgentes: urgentes,

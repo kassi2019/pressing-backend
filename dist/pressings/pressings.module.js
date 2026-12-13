@@ -113,6 +113,11 @@ __decorate([
     (0, class_validator_1.MaxLength)(300),
     __metadata("design:type", String)
 ], InfosPressingDto.prototype, "adresse", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(Object.values(constantes_1.MODE_CIRCUIT), { message: 'Circuit inconnu' }),
+    __metadata("design:type", String)
+], InfosPressingDto.prototype, "modeCircuit", void 0);
 class CreerPressingDto extends InfosPressingDto {
 }
 exports.CreerPressingDto = CreerPressingDto;
@@ -128,6 +133,7 @@ __decorate([
     __metadata("design:type", String)
 ], CreerPressingDto.prototype, "nom", void 0);
 __decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsInt)({ message: "Choisissez une formule d'abonnement" }),
     __metadata("design:type", Number)
 ], CreerPressingDto.prototype, "formuleId", void 0);
@@ -207,9 +213,14 @@ let PressingsService = class PressingsService {
         });
     }
     async creer(admin, dto) {
-        const formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
-        if (!formule)
-            throw new common_1.BadRequestException("Formule d'abonnement invalide");
+        let formule = null;
+        if ((0, abonnement_1.abonnementsActifs)()) {
+            if (!dto.formuleId)
+                throw new common_1.BadRequestException("Choisissez une formule d'abonnement");
+            formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
+            if (!formule)
+                throw new common_1.BadRequestException("Formule d'abonnement invalide");
+        }
         const resultat = await this.prisma.$transaction(async (tx) => {
             const pressing = await tx.pressing.create({
                 data: {
@@ -219,6 +230,7 @@ let PressingsService = class PressingsService {
                     telephone: dto.telephone,
                     email: dto.email,
                     adresse: dto.adresse,
+                    modeCircuit: dto.modeCircuit ?? constantes_1.MODE_CIRCUIT.SIMPLE,
                 },
             });
             const agence = await tx.agence.create({
@@ -241,15 +253,16 @@ let PressingsService = class PressingsService {
                 },
                 select: { id: true, matricule: true },
             });
-            await tx.abonnement.create({
-                data: {
-                    pressingId: pressing.id,
-                    formuleId: formule.id,
-                    ...(0, abonnement_1.conditionsFormule)(formule),
-                    debutLe: new Date(),
-                    finLe: dto.finAbonnementLe ? new Date(dto.finAbonnementLe) : null,
-                },
-            });
+            if (formule)
+                await tx.abonnement.create({
+                    data: {
+                        pressingId: pressing.id,
+                        formuleId: formule.id,
+                        ...(0, abonnement_1.conditionsFormule)(formule),
+                        debutLe: new Date(),
+                        finLe: dto.finAbonnementLe ? new Date(dto.finAbonnementLe) : null,
+                    },
+                });
             return { pressing, agence, gerant };
         });
         await this.audit.enregistrer({
@@ -258,7 +271,7 @@ let PressingsService = class PressingsService {
             action: 'CREATION_PRESSING',
             entite: 'Pressing',
             entiteId: String(resultat.pressing.id),
-            details: { code: resultat.pressing.code, formule: formule.code, gerant: resultat.gerant.matricule },
+            details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, formule: formule?.code, gerant: resultat.gerant.matricule },
         });
         return resultat;
     }

@@ -3,9 +3,10 @@
  * ADMINISTRATION DE LA PLATEFORME (éditeur SaaS) — /api/admin/... (écran E15)
  * =============================================================================
  *   GET   /admin/pressings                    liste des pressings + abonnement en cours
- *   POST  /admin/pressings                    créer un pressing avec sa 1re agence,
- *                                             son gérant et son abonnement
- *   PATCH /admin/pressings/:id                modifier les informations
+ *   POST  /admin/pressings                    créer un pressing avec son circuit, sa
+ *                                             1re agence, son gérant et (si les
+ *                                             abonnements sont actifs) son abonnement
+ *   PATCH /admin/pressings/:id                modifier les informations et le circuit
  *   POST  /admin/pressings/:id/suspendre      suspendre (motif obligatoire)
  *   POST  /admin/pressings/:id/reactiver      réactiver
  *   POST  /admin/pressings/:id/abonnements    nouvel abonnement (renouvellement)
@@ -30,13 +31,14 @@ import {
   Post,
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import type { FormuleAbonnement } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsDateString, IsEmail, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { IsDateString, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { PERMISSIONS } from '../common/permissions';
-import { STATUT_ABONNEMENT, STATUT_COMMANDE, STATUT_PRESSING } from '../common/constantes';
-import { conditionsFormule, debutDuMois } from '../common/abonnement';
+import { MODE_CIRCUIT, STATUT_ABONNEMENT, STATUT_COMMANDE, STATUT_PRESSING } from '../common/constantes';
+import { abonnementsActifs, conditionsFormule, debutDuMois } from '../common/abonnement';
 import { avecMessage } from '../common/reponse';
 import { prochainMatricule } from '../common/matricule';
 import { MESSAGE_MOT_DE_PASSE, REGLE_MOT_DE_PASSE } from '../auth/auth.dto';
@@ -64,6 +66,8 @@ class InfosPressingDto {
   @IsOptional() @IsString() @MaxLength(30) telephone?: string;
   @IsOptional() @IsEmail({}, { message: 'Adresse e-mail invalide' }) email?: string;
   @IsOptional() @IsString() @MaxLength(300) adresse?: string;
+  /** Circuit de traitement : SIMPLE (dépôt → retrait) ou COMPLET (avec atelier). Choisi par l'administrateur. */
+  @IsOptional() @IsIn(Object.values(MODE_CIRCUIT), { message: 'Circuit inconnu' }) modeCircuit?: string;
 }
 
 export class CreerPressingDto extends InfosPressingDto {
@@ -73,7 +77,8 @@ export class CreerPressingDto extends InfosPressingDto {
 
   @IsString() @IsNotEmpty({ message: 'Le nom du pressing est obligatoire' }) @MaxLength(160) declare nom: string;
 
-  @IsInt({ message: "Choisissez une formule d'abonnement" }) formuleId!: number;
+  /** Obligatoire seulement si les abonnements sont actifs */
+  @IsOptional() @IsInt({ message: "Choisissez une formule d'abonnement" }) formuleId?: number;
   @IsOptional() @IsDateString() finAbonnementLe?: string;
 
   @ValidateNested() @Type(() => AgenceInitialeDto) agence!: AgenceInitialeDto;
@@ -126,8 +131,13 @@ export class PressingsService {
   }
 
   async creer(admin: UtilisateurConnecte, dto: CreerPressingDto) {
-    const formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
-    if (!formule) throw new BadRequestException("Formule d'abonnement invalide");
+    // Abonnements en veille : pas de formule ni d'abonnement à la création
+    let formule: FormuleAbonnement | null = null;
+    if (abonnementsActifs()) {
+      if (!dto.formuleId) throw new BadRequestException("Choisissez une formule d'abonnement");
+      formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
+      if (!formule) throw new BadRequestException("Formule d'abonnement invalide");
+    }
 
     const resultat = await this.prisma.$transaction(async (tx) => {
       const pressing = await tx.pressing.create({
@@ -138,6 +148,7 @@ export class PressingsService {
           telephone: dto.telephone,
           email: dto.email,
           adresse: dto.adresse,
+          modeCircuit: dto.modeCircuit ?? MODE_CIRCUIT.SIMPLE,
         },
       });
       const agence = await tx.agence.create({
@@ -160,7 +171,7 @@ export class PressingsService {
         },
         select: { id: true, matricule: true },
       });
-      await tx.abonnement.create({
+      if (formule) await tx.abonnement.create({
         data: {
           pressingId: pressing.id,
           formuleId: formule.id,
@@ -178,7 +189,7 @@ export class PressingsService {
       action: 'CREATION_PRESSING',
       entite: 'Pressing',
       entiteId: String(resultat.pressing.id),
-      details: { code: resultat.pressing.code, formule: formule.code, gerant: resultat.gerant.matricule },
+      details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, formule: formule?.code, gerant: resultat.gerant.matricule },
     });
     return resultat;
   }

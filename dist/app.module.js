@@ -62,6 +62,7 @@ exports.AppModule = AppModule = __decorate([
             { provide: core_1.APP_GUARD, useClass: gardes_1.JwtAuthGuard },
             { provide: core_1.APP_GUARD, useClass: gardes_1.PermissionsGuard },
             { provide: core_1.APP_GUARD, useClass: gardes_1.PressingActifGuard },
+            { provide: core_1.APP_GUARD, useClass: gardes_1.CircuitGuard },
             { provide: core_1.APP_INTERCEPTOR, useClass: reponse_1.FormatReponseInterceptor },
             { provide: core_1.APP_FILTER, useClass: reponse_1.FiltreErreurs },
         ],

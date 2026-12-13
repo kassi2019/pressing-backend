@@ -39,6 +39,7 @@ export declare class ImpressionsService {
                 modifieLe: Date;
                 libelle: string;
                 observations: string | null;
+                circuit: string | null;
                 commandeId: number;
                 typeVetementId: number | null;
                 prestationId: number | null;
@@ -49,7 +50,6 @@ export declare class ImpressionsService {
                 marque: string | null;
                 taille: string | null;
                 defauts: string | null;
-                circuit: string | null;
                 statutDepuis: Date;
                 motifBlocage: string | null;
                 emplacement: string | null;
@@ -244,6 +244,7 @@ export declare class CommandesController {
             modifieLe: Date;
             libelle: string;
             observations: string | null;
+            circuit: string | null;
             commandeId: number;
             typeVetementId: number | null;
             prestationId: number | null;
@@ -254,7 +255,6 @@ export declare class CommandesController {
             marque: string | null;
             taille: string | null;
             defauts: string | null;
-            circuit: string | null;
             statutDepuis: Date;
             motifBlocage: string | null;
             emplacement: string | null;
@@ -455,6 +455,7 @@ export declare class CommandesController {
             modifieLe: Date;
             libelle: string;
             observations: string | null;
+            circuit: string | null;
             commandeId: number;
             typeVetementId: number | null;
             prestationId: number | null;
@@ -465,7 +466,6 @@ export declare class CommandesController {
             marque: string | null;
             taille: string | null;
             defauts: string | null;
-            circuit: string | null;
             statutDepuis: Date;
             motifBlocage: string | null;
             emplacement: string | null;
@@ -637,6 +637,7 @@ export declare class CommandesController {
             modifieLe: Date;
             libelle: string;
             observations: string | null;
+            circuit: string | null;
             commandeId: number;
             typeVetementId: number | null;
             prestationId: number | null;
@@ -647,7 +648,6 @@ export declare class CommandesController {
             marque: string | null;
             taille: string | null;
             defauts: string | null;
-            circuit: string | null;
             statutDepuis: Date;
             motifBlocage: string | null;
             emplacement: string | null;
@@ -828,6 +828,7 @@ export declare class CommandesController {
                 modifieLe: Date;
                 libelle: string;
                 observations: string | null;
+                circuit: string | null;
                 commandeId: number;
                 typeVetementId: number | null;
                 prestationId: number | null;
@@ -838,7 +839,6 @@ export declare class CommandesController {
                 marque: string | null;
                 taille: string | null;
                 defauts: string | null;
-                circuit: string | null;
                 statutDepuis: Date;
                 motifBlocage: string | null;
                 emplacement: string | null;

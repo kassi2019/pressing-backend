@@ -11,6 +11,10 @@
  * (conditionsFormule). Modifier une formule ne change donc pas les
  * abonnements en cours ; les nouvelles conditions s'appliquent aux nouvelles
  * souscriptions et aux renouvellements.
+ *
+ * INTERRUPTEUR : ABONNEMENTS_ACTIFS=true dans le .env active la gestion des
+ * abonnements. Absent ou autre valeur : abonnements en veille (pas de formule
+ * à la création d'un pressing, pas de blocage à l'expiration, pas de limites).
  * =============================================================================
  */
 import { ForbiddenException } from '@nestjs/common';
@@ -18,6 +22,9 @@ import { Prisma } from '@prisma/client';
 import { STATUT_ABONNEMENT, STATUT_COMMANDE } from './constantes';
 
 type Client = Prisma.TransactionClient;
+
+/** Gestion des abonnements activée ? (ABONNEMENTS_ACTIFS=true dans le .env) */
+export const abonnementsActifs = () => process.env.ABONNEMENTS_ACTIFS === 'true';
 
 /** Conditions à copier dans un nouvel abonnement. */
 export function conditionsFormule(formule: {
@@ -50,6 +57,7 @@ export async function abonnementEnCours(prisma: Client, pressingId: number) {
 }
 
 export async function verifierLimiteAgences(prisma: Client, pressingId: number) {
+  if (!abonnementsActifs()) return;
   const abonnement = await abonnementEnCours(prisma, pressingId);
   if (abonnement?.maxAgences == null) return;
   const nombre = await prisma.agence.count({ where: { pressingId, actif: true } });
@@ -61,6 +69,7 @@ export async function verifierLimiteAgences(prisma: Client, pressingId: number) 
 }
 
 export async function verifierLimiteUtilisateurs(prisma: Client, pressingId: number) {
+  if (!abonnementsActifs()) return;
   const abonnement = await abonnementEnCours(prisma, pressingId);
   if (abonnement?.maxUtilisateurs == null) return;
   const nombre = await prisma.utilisateur.count({ where: { pressingId, actif: true } });
@@ -81,6 +90,7 @@ export function debutDuMois(date = new Date()) {
  * ne sont pas comptées.
  */
 export async function verifierLimiteCommandes(prisma: Client, pressingId: number) {
+  if (!abonnementsActifs()) return;
   const abonnement = await abonnementEnCours(prisma, pressingId);
   if (abonnement?.maxCommandesParMois == null) return;
   const nombre = await prisma.commande.count({

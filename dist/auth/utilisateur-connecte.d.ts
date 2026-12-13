@@ -16,6 +16,7 @@ export interface UtilisateurConnecte {
         nom: string;
         statut: string;
         logoUrl: string | null;
+        modeCircuit: string;
     } | null;
     roles: {
         code: string;
@@ -28,6 +29,7 @@ export interface UtilisateurConnecte {
         nom: string;
     }[];
     agenceIds: number[];
+    abonnementsActifs: boolean;
 }
 export declare function chargerUtilisateurConnecte(prisma: PrismaService, utilisateurId: number): Promise<UtilisateurConnecte | null>;
 export declare function exigerPressing(utilisateur: UtilisateurConnecte): number;

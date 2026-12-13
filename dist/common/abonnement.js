@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.abonnementsActifs = void 0;
 exports.conditionsFormule = conditionsFormule;
 exports.abonnementEnCours = abonnementEnCours;
 exports.verifierLimiteAgences = verifierLimiteAgences;
@@ -8,6 +9,8 @@ exports.debutDuMois = debutDuMois;
 exports.verifierLimiteCommandes = verifierLimiteCommandes;
 const common_1 = require("@nestjs/common");
 const constantes_1 = require("./constantes");
+const abonnementsActifs = () => process.env.ABONNEMENTS_ACTIFS === 'true';
+exports.abonnementsActifs = abonnementsActifs;
 function conditionsFormule(formule) {
     return {
         prixMensuel: formule.prixMensuel,
@@ -30,6 +33,8 @@ async function abonnementEnCours(prisma, pressingId) {
     });
 }
 async function verifierLimiteAgences(prisma, pressingId) {
+    if (!(0, exports.abonnementsActifs)())
+        return;
     const abonnement = await abonnementEnCours(prisma, pressingId);
     if (abonnement?.maxAgences == null)
         return;
@@ -39,6 +44,8 @@ async function verifierLimiteAgences(prisma, pressingId) {
     }
 }
 async function verifierLimiteUtilisateurs(prisma, pressingId) {
+    if (!(0, exports.abonnementsActifs)())
+        return;
     const abonnement = await abonnementEnCours(prisma, pressingId);
     if (abonnement?.maxUtilisateurs == null)
         return;
@@ -51,6 +58,8 @@ function debutDuMois(date = new Date()) {
     return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
 }
 async function verifierLimiteCommandes(prisma, pressingId) {
+    if (!(0, exports.abonnementsActifs)())
+        return;
     const abonnement = await abonnementEnCours(prisma, pressingId);
     if (abonnement?.maxCommandesParMois == null)
         return;

@@ -48,6 +48,7 @@ export declare class MonPressingController {
             utilisateurs: number;
             commandesDuMois: number;
         };
+        abonnementsActifs: boolean;
         creeLe: Date;
         id: number;
         code: string;
@@ -63,6 +64,7 @@ export declare class MonPressingController {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;
@@ -84,6 +86,7 @@ export declare class MonPressingController {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;

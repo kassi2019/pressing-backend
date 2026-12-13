@@ -3,7 +3,8 @@
  * TABLEAU DE BORD — GET /api/tableau-de-bord?agenceId=... (écran E02)
  * =============================================================================
  * Cartes : commandes du jour, vêtements en production, commandes prêtes,
- * commandes en retard (RG-013), encaissements du jour, ventes des 7 derniers
+ * commandes en retard (RG-013), commandes en attente de retrait (utile en
+ * circuit simple), encaissements du jour, ventes des 7 derniers
  * jours, et liste des commandes urgentes ou bloquées.
  *
  * Sans agenceId : toutes les agences autorisées de l'utilisateur.
@@ -39,7 +40,7 @@ export class TableauDeBordController {
     const maintenant = new Date();
     const filtreCommande = { pressingId, agenceId: { in: agences } };
 
-    const [commandesDuJour, vetementsEnProduction, commandesPretes, commandesEnRetard, paiementsDuJour, urgentes, bloques] =
+    const [commandesDuJour, vetementsEnProduction, commandesPretes, commandesEnRetard, commandesEnAttente, paiementsDuJour, urgentes, bloques] =
       await Promise.all([
         this.prisma.commande.count({ where: { ...filtreCommande, deposeLe: { gte: debutJour }, statut: { not: STATUT_COMMANDE.CANCELLED } } }),
         this.prisma.vetement.count({ where: { pressingId, statut: { in: STATUTS_EN_PRODUCTION }, commande: { agenceId: { in: agences } } } }),
@@ -47,6 +48,7 @@ export class TableauDeBordController {
         this.prisma.commande.count({
           where: { ...filtreCommande, retraitPrevuLe: { lt: maintenant }, statut: { in: [STATUT_COMMANDE.RECEIVED, STATUT_COMMANDE.IN_PROGRESS] } },
         }),
+        this.prisma.commande.count({ where: { ...filtreCommande, statut: { in: STATUTS_COMMANDE_OUVERTE } } }),
         this.prisma.paiement.groupBy({
           by: ['moyen', 'type'],
           where: { pressingId, statut: 'CONFIRME', payeLe: { gte: debutJour }, commande: { agenceId: { in: agences } } },
@@ -85,7 +87,7 @@ export class TableauDeBordController {
     }
 
     return {
-      cartes: { commandesDuJour, vetementsEnProduction, commandesPretes, commandesEnRetard, totalEncaisse },
+      cartes: { commandesDuJour, vetementsEnProduction, commandesPretes, commandesEnRetard, commandesEnAttente, totalEncaisse },
       encaissementsParMoyen: encaissements,
       ventes7Jours: await this.ventes7Jours(pressingId, agences),
       commandesUrgentes: urgentes,

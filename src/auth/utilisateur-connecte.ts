@@ -16,6 +16,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PERMISSIONS_ADMIN_PLATEFORME, ROLE_TOUTES_AGENCES } from '../common/permissions';
+import { abonnementsActifs } from '../common/abonnement';
 
 export interface UtilisateurConnecte {
   id: number;
@@ -29,12 +30,14 @@ export interface UtilisateurConnecte {
   actif: boolean;
   /** null pour un administrateur de la plateforme */
   pressingId: number | null;
-  pressing: { id: number; code: string; nom: string; statut: string; logoUrl: string | null } | null;
+  pressing: { id: number; code: string; nom: string; statut: string; logoUrl: string | null; modeCircuit: string } | null;
   roles: { code: string; libelle: string }[];
   permissions: string[];
   /** Agences autorisées (toutes pour un gérant) */
   agences: { id: number; code: string; nom: string }[];
   agenceIds: number[];
+  /** Gestion des abonnements activée sur la plateforme (sinon : écrans masqués) */
+  abonnementsActifs: boolean;
 }
 
 /** Relit en base l'utilisateur, ses rôles, permissions et agences. */
@@ -45,7 +48,7 @@ export async function chargerUtilisateurConnecte(
   const u = await prisma.utilisateur.findUnique({
     where: { id: utilisateurId },
     include: {
-      pressing: { select: { id: true, code: true, nom: true, statut: true, logoUrl: true } },
+      pressing: { select: { id: true, code: true, nom: true, statut: true, logoUrl: true, modeCircuit: true } },
       utilisateursRoles: {
         include: { role: { include: { rolesPermissions: { include: { permission: true } } } } },
       },
@@ -94,6 +97,7 @@ export async function chargerUtilisateurConnecte(
     permissions: [...permissions].sort(),
     agences,
     agenceIds: agences.map((a) => a.id),
+    abonnementsActifs: abonnementsActifs(),
   };
 }
 

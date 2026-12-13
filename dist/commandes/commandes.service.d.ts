@@ -32,6 +32,7 @@ export declare class CommandesService {
                 modifieLe: Date;
                 libelle: string;
                 observations: string | null;
+                circuit: string | null;
                 commandeId: number;
                 typeVetementId: number | null;
                 prestationId: number | null;
@@ -42,7 +43,6 @@ export declare class CommandesService {
                 marque: string | null;
                 taille: string | null;
                 defauts: string | null;
-                circuit: string | null;
                 statutDepuis: Date;
                 motifBlocage: string | null;
                 emplacement: string | null;
@@ -250,6 +250,7 @@ export declare class CommandesService {
             modifieLe: Date;
             libelle: string;
             observations: string | null;
+            circuit: string | null;
             commandeId: number;
             typeVetementId: number | null;
             prestationId: number | null;
@@ -260,7 +261,6 @@ export declare class CommandesService {
             marque: string | null;
             taille: string | null;
             defauts: string | null;
-            circuit: string | null;
             statutDepuis: Date;
             motifBlocage: string | null;
             emplacement: string | null;
@@ -439,6 +439,7 @@ export declare class CommandesService {
             modifieLe: Date;
             libelle: string;
             observations: string | null;
+            circuit: string | null;
             commandeId: number;
             typeVetementId: number | null;
             prestationId: number | null;
@@ -449,7 +450,6 @@ export declare class CommandesService {
             marque: string | null;
             taille: string | null;
             defauts: string | null;
-            circuit: string | null;
             statutDepuis: Date;
             motifBlocage: string | null;
             emplacement: string | null;

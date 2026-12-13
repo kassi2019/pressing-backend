@@ -28,7 +28,7 @@ import { PERMISSIONS } from '../common/permissions';
 import { PRIORITE, STATUT_COMMANDE, STATUT_VETEMENT, STATUTS_EN_PRODUCTION } from '../common/constantes';
 import { avecMessage } from '../common/reponse';
 import { etapesDuCircuit, etapeSuivante, recalculerStatutCommande, STATUTS_FINAUX, verifierChangement } from '../common/production';
-import { Permissions, UneDesPermissions, UtilisateurCourant } from '../auth/decorateurs';
+import { CircuitComplet, Permissions, UneDesPermissions, UtilisateurCourant } from '../auth/decorateurs';
 import { exigerPressing, UtilisateurConnecte, verifierAccesAgence } from '../auth/utilisateur-connecte';
 import { CHAMPS_PHOTO } from '../photos/photos.module';
 
@@ -275,6 +275,7 @@ export class VetementsController {
   constructor(private service: VetementsService) {}
 
   @Get('atelier')
+  @CircuitComplet()
   @Permissions(PERMISSIONS.PRODUCTION_VOIR.code)
   atelier(@Query() filtres: FiltresAtelierDto, @UtilisateurCourant() u: UtilisateurConnecte) {
     return this.service.atelier(u, filtres);
@@ -293,6 +294,7 @@ export class VetementsController {
   }
 
   @Post('vetements/:id/statut')
+  @CircuitComplet()
   @Permissions(PERMISSIONS.PRODUCTION_MODIFIER.code)
   async changerStatut(@Param('id', ParseIntPipe) id: number, @Body() dto: ChangerStatutDto, @UtilisateurCourant() u: UtilisateurConnecte) {
     const r = await this.service.changerStatut(u, id, dto);
@@ -306,6 +308,7 @@ export class VetementsController {
   }
 
   @Patch('vetements/:id')
+  @CircuitComplet()
   @Permissions(PERMISSIONS.PRODUCTION_MODIFIER.code)
   async modifier(@Param('id', ParseIntPipe) id: number, @Body() dto: ModifierVetementDto, @UtilisateurCourant() u: UtilisateurConnecte) {
     return avecMessage(await this.service.modifier(u, id, dto), 'Emplacement enregistré');

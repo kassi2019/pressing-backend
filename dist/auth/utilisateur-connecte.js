@@ -5,11 +5,12 @@ exports.exigerPressing = exigerPressing;
 exports.verifierAccesAgence = verifierAccesAgence;
 const common_1 = require("@nestjs/common");
 const permissions_1 = require("../common/permissions");
+const abonnement_1 = require("../common/abonnement");
 async function chargerUtilisateurConnecte(prisma, utilisateurId) {
     const u = await prisma.utilisateur.findUnique({
         where: { id: utilisateurId },
         include: {
-            pressing: { select: { id: true, code: true, nom: true, statut: true, logoUrl: true } },
+            pressing: { select: { id: true, code: true, nom: true, statut: true, logoUrl: true, modeCircuit: true } },
             utilisateursRoles: {
                 include: { role: { include: { rolesPermissions: { include: { permission: true } } } } },
             },
@@ -58,6 +59,7 @@ async function chargerUtilisateurConnecte(prisma, utilisateurId) {
         permissions: [...permissions].sort(),
         agences,
         agenceIds: agences.map((a) => a.id),
+        abonnementsActifs: (0, abonnement_1.abonnementsActifs)(),
     };
 }
 function exigerPressing(utilisateur) {

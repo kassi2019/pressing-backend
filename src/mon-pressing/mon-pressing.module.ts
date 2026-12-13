@@ -4,7 +4,8 @@
  * =============================================================================
  *   GET   /mon-pressing   coordonnées, paramètres et abonnement en cours
  *   PATCH /mon-pressing   modifier coordonnées, délais, ticket, retrait partiel
- * Le statut et le code du pressing ne sont modifiables que par l'éditeur.
+ * Le statut, le code et le circuit de traitement (SIMPLE / COMPLET) du
+ * pressing ne sont modifiables que par l'administrateur de la plateforme.
  * =============================================================================
  */
 import { Body, Controller, Get, Module, Patch } from '@nestjs/common';
@@ -13,7 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { PERMISSIONS } from '../common/permissions';
 import { avecMessage } from '../common/reponse';
-import { abonnementEnCours, debutDuMois } from '../common/abonnement';
+import { abonnementEnCours, abonnementsActifs, debutDuMois } from '../common/abonnement';
 import { STATUT_COMMANDE } from '../common/constantes';
 import { Permissions, UtilisateurCourant } from '../auth/decorateurs';
 import { exigerPressing, UtilisateurConnecte } from '../auth/utilisateur-connecte';
@@ -63,7 +64,10 @@ export class MonPressingController {
           maxCommandesParMois: enCours.maxCommandesParMois,
         }
       : null;
-    return { ...pressing, formule, dernierAbonnement: abonnement, utilisation: { agences, utilisateurs, commandesDuMois } };
+    return {
+      ...pressing, formule, dernierAbonnement: abonnement, utilisation: { agences, utilisateurs, commandesDuMois },
+      abonnementsActifs: abonnementsActifs(),
+    };
   }
 
   @Patch()

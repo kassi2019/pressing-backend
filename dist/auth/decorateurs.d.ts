@@ -7,4 +7,6 @@ export declare const CLE_UNE_DES_PERMISSIONS = "une_des_permissions";
 export declare const UneDesPermissions: (...permissions: CodePermission[]) => import("@nestjs/common").CustomDecorator<string>;
 export declare const CLE_AUTORISE_SI_SUSPENDU = "autorise_si_suspendu";
 export declare const AutoriseSiSuspendu: () => import("@nestjs/common").CustomDecorator<string>;
+export declare const CLE_CIRCUIT_COMPLET = "circuit_complet";
+export declare const CircuitComplet: () => import("@nestjs/common").CustomDecorator<string>;
 export declare const UtilisateurCourant: (...dataOrPipes: unknown[]) => ParameterDecorator;

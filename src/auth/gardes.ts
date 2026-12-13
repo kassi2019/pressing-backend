@@ -7,6 +7,8 @@
  * 3. PressingActifGuard  : un pressing SUSPENDU (ou à l'abonnement expiré) peut
  *                          encore consulter ses données, mais ne peut plus
  *                          créer ni modifier (cahier §5.10, test T15).
+ * 4. CircuitGuard        : les routes @CircuitComplet() (atelier) sont
+ *                          refusées aux pressings en circuit SIMPLE.
  * Elles sont activées globalement dans app.module.ts.
  * =============================================================================
  */
@@ -14,9 +16,10 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { PrismaService } from '../prisma/prisma.service';
-import { STATUT_ABONNEMENT, STATUT_PRESSING } from '../common/constantes';
-import { CLE_AUTORISE_SI_SUSPENDU, CLE_PERMISSIONS, CLE_PUBLIC, CLE_UNE_DES_PERMISSIONS } from './decorateurs';
+import { MODE_CIRCUIT, STATUT_ABONNEMENT, STATUT_PRESSING } from '../common/constantes';
+import { CLE_AUTORISE_SI_SUSPENDU, CLE_CIRCUIT_COMPLET, CLE_PERMISSIONS, CLE_PUBLIC, CLE_UNE_DES_PERMISSIONS } from './decorateurs';
 import { UtilisateurConnecte } from './utilisateur-connecte';
+import { abonnementsActifs } from '../common/abonnement';
 
 const lireEtiquette = <T>(reflector: Reflector, cle: string, context: ExecutionContext) =>
   reflector.getAllAndOverride<T>(cle, [context.getHandler(), context.getClass()]);
@@ -73,7 +76,9 @@ export class PressingActifGuard implements CanActivate {
       );
     }
 
-    // Abonnement : un abonnement actif dont la date de fin n'est pas dépassée
+    // Abonnement (si la gestion des abonnements est activée) : un abonnement
+    // actif dont la date de fin n'est pas dépassée
+    if (!abonnementsActifs()) return true;
     const maintenant = new Date();
     const abonnementValide = await this.prisma.abonnement.findFirst({
       where: {
@@ -88,6 +93,20 @@ export class PressingActifGuard implements CanActivate {
       throw new ForbiddenException(
         "L'abonnement de votre pressing a expiré : consultation uniquement. Contactez le support pour le renouveler.",
       );
+    }
+    return true;
+  }
+}
+
+@Injectable()
+export class CircuitGuard implements CanActivate {
+  constructor(private reflector: Reflector) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    if (!lireEtiquette<boolean>(this.reflector, CLE_CIRCUIT_COMPLET, context)) return true;
+    const utilisateur: UtilisateurConnecte | undefined = context.switchToHttp().getRequest().user;
+    if (utilisateur?.pressing?.modeCircuit === MODE_CIRCUIT.SIMPLE) {
+      throw new ForbiddenException("Fonction non disponible : votre pressing est en circuit simple (dépôt → retrait).");
     }
     return true;
   }

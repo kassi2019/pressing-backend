@@ -9,6 +9,7 @@ export declare class TableauDeBordController {
             vetementsEnProduction: number;
             commandesPretes: number;
             commandesEnRetard: number;
+            commandesEnAttente: number;
             totalEncaisse: number;
         };
         encaissementsParMoyen: Record<string, number>;

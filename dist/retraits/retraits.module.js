@@ -70,7 +70,7 @@ let RetraitsService = class RetraitsService {
             where: { id: commandeId, pressingId },
             include: {
                 client: { select: { nomComplet: true } },
-                pressing: { select: { retraitPartielAutorise: true } },
+                pressing: { select: { retraitPartielAutorise: true, modeCircuit: true } },
                 vetements: { select: { id: true, code: true, statut: true } },
             },
         });
@@ -86,7 +86,11 @@ let RetraitsService = class RetraitsService {
         const dejaRemis = choisis.filter((v) => v.statut === constantes_1.STATUT_VETEMENT.DELIVERED);
         if (dejaRemis.length)
             throw new common_1.BadRequestException(`Déjà remis : ${dejaRemis.map((v) => v.code).join(', ')}`);
-        const pasPrets = choisis.filter((v) => v.statut !== constantes_1.STATUT_VETEMENT.READY);
+        const circuitSimple = c.pressing.modeCircuit === constantes_1.MODE_CIRCUIT.SIMPLE;
+        const statutsRemettables = circuitSimple
+            ? Object.values(constantes_1.STATUT_VETEMENT).filter((s) => s !== constantes_1.STATUT_VETEMENT.DELIVERED && s !== constantes_1.STATUT_VETEMENT.CANCELLED)
+            : [constantes_1.STATUT_VETEMENT.READY];
+        const pasPrets = choisis.filter((v) => !statutsRemettables.includes(v.statut));
         if (pasPrets.length) {
             throw new common_1.BadRequestException(`Seuls les vêtements prêts peuvent être remis. Pas encore prêts : ${pasPrets.map((v) => v.code).join(', ')}`);
         }
@@ -137,16 +141,16 @@ let RetraitsService = class RetraitsService {
                 },
             });
             const maj = await tx.vetement.updateMany({
-                where: { id: { in: ids }, pressingId, commandeId, statut: constantes_1.STATUT_VETEMENT.READY },
+                where: { id: { in: ids }, pressingId, commandeId, statut: { in: statutsRemettables } },
                 data: { statut: constantes_1.STATUT_VETEMENT.DELIVERED, statutDepuis: maintenant, remisLe: maintenant, remisParId: u.id, retraitId: retrait.id },
             });
             if (maj.count !== ids.length) {
                 throw new common_1.ConflictException('Un vêtement a changé de statut pendant la saisie : rechargez la commande.');
             }
             await tx.evenementProduction.createMany({
-                data: ids.map((vetementId) => ({
-                    pressingId, vetementId, utilisateurId: u.id, agenceId: c.agenceId,
-                    ancienStatut: constantes_1.STATUT_VETEMENT.READY, nouveauStatut: constantes_1.STATUT_VETEMENT.DELIVERED, source: 'RETRAIT',
+                data: choisis.map((v) => ({
+                    pressingId, vetementId: v.id, utilisateurId: u.id, agenceId: c.agenceId,
+                    ancienStatut: v.statut, nouveauStatut: constantes_1.STATUT_VETEMENT.DELIVERED, source: 'RETRAIT',
                     commentaire: `Remis à ${retireePar ?? c.client.nomComplet}${soldeRestant > 0 ? ` · crédit autorisé : ${motifCredit}` : ''}`,
                     survenuLe: maintenant,
                 })),

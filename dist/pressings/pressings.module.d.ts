@@ -20,11 +20,12 @@ declare class InfosPressingDto {
     telephone?: string;
     email?: string;
     adresse?: string;
+    modeCircuit?: string;
 }
 export declare class CreerPressingDto extends InfosPressingDto {
     code: string;
     nom: string;
-    formuleId: number;
+    formuleId?: number;
     finAbonnementLe?: string;
     agence: AgenceInitialeDto;
     gerant: GerantInitialDto;
@@ -84,6 +85,7 @@ export declare class PressingsService {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;
@@ -106,6 +108,7 @@ export declare class PressingsService {
             delaiNormalHeures: number;
             delaiExpressHeures: number;
             retraitPartielAutorise: boolean;
+            modeCircuit: string;
             enteteTicket: string | null;
             piedTicket: string | null;
             dernierMatricule: number;
@@ -144,6 +147,7 @@ export declare class PressingsService {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;
@@ -165,6 +169,7 @@ export declare class PressingsService {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;
@@ -237,6 +242,7 @@ export declare class PressingsController {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;
@@ -259,6 +265,7 @@ export declare class PressingsController {
             delaiNormalHeures: number;
             delaiExpressHeures: number;
             retraitPartielAutorise: boolean;
+            modeCircuit: string;
             enteteTicket: string | null;
             piedTicket: string | null;
             dernierMatricule: number;
@@ -297,6 +304,7 @@ export declare class PressingsController {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;
@@ -318,6 +326,7 @@ export declare class PressingsController {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;
@@ -339,6 +348,7 @@ export declare class PressingsController {
         delaiNormalHeures: number;
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
+        modeCircuit: string;
         enteteTicket: string | null;
         piedTicket: string | null;
         dernierMatricule: number;

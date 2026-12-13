@@ -3,6 +3,11 @@ export declare const STATUT_PRESSING: {
     readonly SUSPENDU: "SUSPENDU";
     readonly FERME: "FERME";
 };
+export declare const MODE_CIRCUIT: {
+    readonly SIMPLE: "SIMPLE";
+    readonly COMPLET: "COMPLET";
+};
+export type ModeCircuit = (typeof MODE_CIRCUIT)[keyof typeof MODE_CIRCUIT];
 export declare const STATUT_ABONNEMENT: {
     readonly ACTIF: "ACTIF";
     readonly EXPIRE: "EXPIRE";

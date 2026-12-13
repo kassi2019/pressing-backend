@@ -8,7 +8,9 @@
  *   1. encaissement éventuel du solde (permission caisse.encaisser) ;
  *   2. contrôle du solde : s'il reste un montant dû, la remise exige une
  *      autorisation exceptionnelle (permission retraits.credit + motif, RG-008) ;
- *   3. seuls des vêtements PRÊTS peuvent être remis ; une remise partielle
+ *   3. circuit COMPLET : seuls des vêtements PRÊTS peuvent être remis ;
+ *      circuit SIMPLE : tout vêtement non remis et non annulé (pas d'atelier).
+ *      Une remise partielle
  *      n'est possible que si le pressing l'autorise (RG-010) — les autres
  *      vêtements restent disponibles ;
  *   4. chaque vêtement passe « Remis au client » avec l'utilisateur, la date et
@@ -27,7 +29,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { PERMISSIONS } from '../common/permissions';
-import { STATUT_COMMANDE, STATUT_VETEMENT, TYPE_PAIEMENT } from '../common/constantes';
+import { MODE_CIRCUIT, STATUT_COMMANDE, STATUT_VETEMENT, TYPE_PAIEMENT } from '../common/constantes';
 import { arrondir, enregistrerMouvement, formatMontant } from '../common/caisse';
 import { executerUneFois } from '../common/idempotence';
 import { recalculerStatutCommande } from '../common/production';
@@ -67,7 +69,7 @@ export class RetraitsService {
       where: { id: commandeId, pressingId },
       include: {
         client: { select: { nomComplet: true } },
-        pressing: { select: { retraitPartielAutorise: true } },
+        pressing: { select: { retraitPartielAutorise: true, modeCircuit: true } },
         vetements: { select: { id: true, code: true, statut: true } },
       },
     });
@@ -81,7 +83,12 @@ export class RetraitsService {
     if (choisis.length !== ids.length) throw new BadRequestException('Un vêtement choisi n’appartient pas à cette commande');
     const dejaRemis = choisis.filter((v) => v.statut === STATUT_VETEMENT.DELIVERED);
     if (dejaRemis.length) throw new BadRequestException(`Déjà remis : ${dejaRemis.map((v) => v.code).join(', ')}`);
-    const pasPrets = choisis.filter((v) => v.statut !== STATUT_VETEMENT.READY);
+    // Circuit simple : pas d'atelier, tout vêtement en cours peut être remis
+    const circuitSimple = c.pressing.modeCircuit === MODE_CIRCUIT.SIMPLE;
+    const statutsRemettables: string[] = circuitSimple
+      ? Object.values(STATUT_VETEMENT).filter((s) => s !== STATUT_VETEMENT.DELIVERED && s !== STATUT_VETEMENT.CANCELLED)
+      : [STATUT_VETEMENT.READY];
+    const pasPrets = choisis.filter((v) => !statutsRemettables.includes(v.statut));
     if (pasPrets.length) {
       throw new BadRequestException(`Seuls les vêtements prêts peuvent être remis. Pas encore prêts : ${pasPrets.map((v) => v.code).join(', ')}`);
     }
@@ -138,18 +145,18 @@ export class RetraitsService {
           paiementId, soldeRestant, motifCredit: soldeRestant > 0 ? motifCredit : null, mode: 'COMPTOIR',
         },
       });
-      // Remise conditionnée au statut « prêt » : un vêtement modifié entre-temps fait échouer la remise
+      // Remise conditionnée au statut lu plus haut : un vêtement modifié entre-temps fait échouer la remise
       const maj = await tx.vetement.updateMany({
-        where: { id: { in: ids }, pressingId, commandeId, statut: STATUT_VETEMENT.READY },
+        where: { id: { in: ids }, pressingId, commandeId, statut: { in: statutsRemettables } },
         data: { statut: STATUT_VETEMENT.DELIVERED, statutDepuis: maintenant, remisLe: maintenant, remisParId: u.id, retraitId: retrait.id },
       });
       if (maj.count !== ids.length) {
         throw new ConflictException('Un vêtement a changé de statut pendant la saisie : rechargez la commande.');
       }
       await tx.evenementProduction.createMany({
-        data: ids.map((vetementId) => ({
-          pressingId, vetementId, utilisateurId: u.id, agenceId: c.agenceId,
-          ancienStatut: STATUT_VETEMENT.READY, nouveauStatut: STATUT_VETEMENT.DELIVERED, source: 'RETRAIT',
+        data: choisis.map((v) => ({
+          pressingId, vetementId: v.id, utilisateurId: u.id, agenceId: c.agenceId,
+          ancienStatut: v.statut, nouveauStatut: STATUT_VETEMENT.DELIVERED, source: 'RETRAIT',
           commentaire: `Remis à ${retireePar ?? c.client.nomComplet}${soldeRestant > 0 ? ` · crédit autorisé : ${motifCredit}` : ''}`,
           survenuLe: maintenant,
         })),

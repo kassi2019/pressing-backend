@@ -16,7 +16,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuditModule } from './audit/audit.service';
 import { AuthModule } from './auth/auth.module';
-import { JwtAuthGuard, PermissionsGuard, PressingActifGuard } from './auth/gardes';
+import { CircuitGuard, JwtAuthGuard, PermissionsGuard, PressingActifGuard } from './auth/gardes';
 import { FiltreErreurs, FormatReponseInterceptor } from './common/reponse';
 import { AgencesModule } from './agences/agences.module';
 import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
@@ -65,6 +65,7 @@ import { RapportsModule } from './rapports/rapports.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_GUARD, useClass: PressingActifGuard },
+    { provide: APP_GUARD, useClass: CircuitGuard },
     { provide: APP_INTERCEPTOR, useClass: FormatReponseInterceptor },
     { provide: APP_FILTER, useClass: FiltreErreurs },
   ],
