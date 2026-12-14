@@ -12,6 +12,7 @@ export declare class ModifierMonPressingDto {
     retraitPartielAutorise?: boolean;
     enteteTicket?: string;
     piedTicket?: string;
+    conditionsTicket?: string;
 }
 export declare class MonPressingController {
     private prisma;
@@ -65,8 +66,10 @@ export declare class MonPressingController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
+        conditionsTicket: string | null;
         dernierMatricule: number;
         modifieLe: Date;
     }>;
@@ -87,8 +90,10 @@ export declare class MonPressingController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
+        conditionsTicket: string | null;
         dernierMatricule: number;
         modifieLe: Date;
     }>>;

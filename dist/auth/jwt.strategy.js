@@ -16,6 +16,7 @@ const passport_1 = require("@nestjs/passport");
 const passport_jwt_1 = require("passport-jwt");
 const prisma_service_1 = require("../prisma/prisma.service");
 const constantes_1 = require("../common/constantes");
+const essai_1 = require("../common/essai");
 const utilisateur_connecte_1 = require("./utilisateur-connecte");
 let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(passport_jwt_1.Strategy) {
     constructor(config, prisma) {
@@ -34,6 +35,8 @@ let JwtStrategy = class JwtStrategy extends (0, passport_1.PassportStrategy)(pas
         if (utilisateur.pressing?.statut === constantes_1.STATUT_PRESSING.FERME) {
             throw new common_1.UnauthorizedException('Ce pressing est fermé.');
         }
+        if ((0, essai_1.essaiExpire)(utilisateur.pressing))
+            throw (0, essai_1.erreurEssaiExpire)();
         return utilisateur;
     }
 };

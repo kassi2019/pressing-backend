@@ -12,7 +12,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PressingsModule = exports.PressingsController = exports.PressingsService = exports.NouvelAbonnementDto = exports.MotifDto = exports.CreerPressingDto = void 0;
+exports.PressingsModule = exports.PressingsController = exports.PressingsService = exports.NouvelAbonnementDto = exports.ProlongerEssaiDto = exports.MotifDto = exports.CreerPressingDto = void 0;
 const common_1 = require("@nestjs/common");
 const bcrypt = require("bcryptjs");
 const class_transformer_1 = require("class-transformer");
@@ -143,6 +143,11 @@ __decorate([
     __metadata("design:type", String)
 ], CreerPressingDto.prototype, "finAbonnementLe", void 0);
 __decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsDateString)({}, { message: "Date de fin d'essai invalide" }),
+    __metadata("design:type", String)
+], CreerPressingDto.prototype, "finEssaiLe", void 0);
+__decorate([
     (0, class_validator_1.ValidateNested)(),
     (0, class_transformer_1.Type)(() => AgenceInitialeDto),
     __metadata("design:type", AgenceInitialeDto)
@@ -161,6 +166,13 @@ __decorate([
     (0, class_validator_1.MaxLength)(300),
     __metadata("design:type", String)
 ], MotifDto.prototype, "motif", void 0);
+class ProlongerEssaiDto {
+}
+exports.ProlongerEssaiDto = ProlongerEssaiDto;
+__decorate([
+    (0, class_validator_1.IsDateString)({}, { message: "Date de fin d'essai invalide" }),
+    __metadata("design:type", String)
+], ProlongerEssaiDto.prototype, "finEssaiLe", void 0);
 class NouvelAbonnementDto {
 }
 exports.NouvelAbonnementDto = NouvelAbonnementDto;
@@ -214,6 +226,10 @@ let PressingsService = class PressingsService {
     }
     async creer(admin, dto) {
         let formule = null;
+        const finEssaiLe = dto.finEssaiLe ? new Date(dto.finEssaiLe) : null;
+        if (finEssaiLe && finEssaiLe <= new Date()) {
+            throw new common_1.BadRequestException("La fin de la période d'essai doit être dans le futur");
+        }
         if ((0, abonnement_1.abonnementsActifs)()) {
             if (!dto.formuleId)
                 throw new common_1.BadRequestException("Choisissez une formule d'abonnement");
@@ -231,6 +247,7 @@ let PressingsService = class PressingsService {
                     email: dto.email,
                     adresse: dto.adresse,
                     modeCircuit: dto.modeCircuit ?? constantes_1.MODE_CIRCUIT.SIMPLE,
+                    finEssaiLe,
                 },
             });
             const agence = await tx.agence.create({
@@ -271,7 +288,7 @@ let PressingsService = class PressingsService {
             action: 'CREATION_PRESSING',
             entite: 'Pressing',
             entiteId: String(resultat.pressing.id),
-            details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, formule: formule?.code, gerant: resultat.gerant.matricule },
+            details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, formule: formule?.code, gerant: resultat.gerant.matricule, finEssaiLe: dto.finEssaiLe },
         });
         return resultat;
     }
@@ -293,6 +310,37 @@ let PressingsService = class PressingsService {
             entite: 'Pressing',
             entiteId: String(id),
             details: { ancienStatut: pressing.statut, motif },
+        });
+        return modifie;
+    }
+    async prolongerEssai(admin, id, dto) {
+        const pressing = await this.trouver(id);
+        const finEssaiLe = new Date(dto.finEssaiLe);
+        if (finEssaiLe <= new Date())
+            throw new common_1.BadRequestException("La fin de la période d'essai doit être dans le futur");
+        const modifie = await this.prisma.pressing.update({ where: { id }, data: { finEssaiLe } });
+        await this.audit.enregistrer({
+            pressingId: id,
+            utilisateurId: admin.id,
+            action: 'ESSAI_PROLONGE',
+            entite: 'Pressing',
+            entiteId: String(id),
+            details: { ancienneFin: pressing.finEssaiLe, nouvelleFin: finEssaiLe },
+        });
+        return modifie;
+    }
+    async terminerEssai(admin, id) {
+        const pressing = await this.trouver(id);
+        if (!pressing.finEssaiLe)
+            return pressing;
+        const modifie = await this.prisma.pressing.update({ where: { id }, data: { finEssaiLe: null } });
+        await this.audit.enregistrer({
+            pressingId: id,
+            utilisateurId: admin.id,
+            action: 'ESSAI_CONVERTI',
+            entite: 'Pressing',
+            entiteId: String(id),
+            details: { ancienneFin: pressing.finEssaiLe },
         });
         return modifie;
     }
@@ -352,6 +400,12 @@ let PressingsController = class PressingsController {
     async reactiver(id, u) {
         return (0, reponse_1.avecMessage)(await this.service.changerStatut(u, id, constantes_1.STATUT_PRESSING.ACTIF), 'Pressing réactivé');
     }
+    async prolongerEssai(id, dto, u) {
+        return (0, reponse_1.avecMessage)(await this.service.prolongerEssai(u, id, dto), "Période d'essai prolongée");
+    }
+    async terminerEssai(id, u) {
+        return (0, reponse_1.avecMessage)(await this.service.terminerEssai(u, id), 'Pressing passé en client');
+    }
     async abonnement(id, dto, u) {
         return (0, reponse_1.avecMessage)(await this.service.ajouterAbonnement(u, id, dto), 'Abonnement enregistré');
     }
@@ -399,6 +453,25 @@ __decorate([
     __metadata("design:paramtypes", [Number, Object]),
     __metadata("design:returntype", Promise)
 ], PressingsController.prototype, "reactiver", null);
+__decorate([
+    (0, common_1.Post)('pressings/:id/essai'),
+    (0, common_1.HttpCode)(200),
+    __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, decorateurs_1.UtilisateurCourant)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, ProlongerEssaiDto, Object]),
+    __metadata("design:returntype", Promise)
+], PressingsController.prototype, "prolongerEssai", null);
+__decorate([
+    (0, common_1.Post)('pressings/:id/fin-essai'),
+    (0, common_1.HttpCode)(200),
+    __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __param(1, (0, decorateurs_1.UtilisateurCourant)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, Object]),
+    __metadata("design:returntype", Promise)
+], PressingsController.prototype, "terminerEssai", null);
 __decorate([
     (0, common_1.Post)('pressings/:id/abonnements'),
     (0, decorateurs_1.Permissions)(permissions_1.PERMISSIONS.PLATEFORME_ABONNEMENTS.code),

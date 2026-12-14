@@ -26,6 +26,7 @@ import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { STATUT_PRESSING } from '../common/constantes';
+import { erreurEssaiExpire, essaiExpire } from '../common/essai';
 import { normaliserMatricule } from '../common/matricule';
 import { ContenuJeton } from './jwt.strategy';
 import { chargerUtilisateurConnecte, UtilisateurConnecte } from './utilisateur-connecte';
@@ -52,7 +53,7 @@ export class AuthService {
     const matricule = normaliserMatricule(matriculeSaisi);
     const utilisateur = await this.prisma.utilisateur.findUnique({
       where: { matricule },
-      include: { pressing: { select: { statut: true } } },
+      include: { pressing: { select: { statut: true, finEssaiLe: true } } },
     });
 
     // Compte temporairement bloqué après trop d'échecs
@@ -75,6 +76,8 @@ export class AuthService {
     if (utilisateur.pressing?.statut === STATUT_PRESSING.FERME) {
       throw new UnauthorizedException('Ce pressing est fermé. Contactez le support.');
     }
+    // Vérifié après le mot de passe : on ne révèle rien à qui teste des matricules
+    if (essaiExpire(utilisateur.pressing)) throw erreurEssaiExpire();
 
     await this.prisma.utilisateur.update({
       where: { id: utilisateur.id },
@@ -95,7 +98,11 @@ export class AuthService {
   async renouveler(jeton: string, client: InfosClient) {
     const enregistrement = await this.prisma.jetonRenouvellement.findUnique({
       where: { empreinte: empreinte(jeton) },
-      include: { utilisateur: { select: { id: true, matricule: true, actif: true, pressingId: true } } },
+      include: {
+        utilisateur: {
+          select: { id: true, matricule: true, actif: true, pressingId: true, pressing: { select: { finEssaiLe: true } } },
+        },
+      },
     });
     if (!enregistrement) throw new UnauthorizedException('Session expirée, veuillez vous reconnecter.');
 
@@ -115,6 +122,7 @@ export class AuthService {
     if (enregistrement.expireLe < new Date() || !enregistrement.utilisateur.actif) {
       throw new UnauthorizedException('Session expirée, veuillez vous reconnecter.');
     }
+    if (essaiExpire(enregistrement.utilisateur.pressing)) throw erreurEssaiExpire();
 
     const session = await this.ouvrirSession(enregistrement.utilisateur.id, enregistrement.utilisateur.matricule, client);
     await this.prisma.jetonRenouvellement.update({

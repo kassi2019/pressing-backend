@@ -3,7 +3,8 @@
  * INFORMATIONS DU PRESSING CONNECTÉ — /api/mon-pressing (écran E14)
  * =============================================================================
  *   GET   /mon-pressing   coordonnées, paramètres et abonnement en cours
- *   PATCH /mon-pressing   modifier coordonnées, délais, ticket, retrait partiel
+ *   PATCH /mon-pressing   modifier coordonnées, délais, ticket (en-tête, pied,
+ *                         conditions générales), retrait partiel
  * Le statut, le code et le circuit de traitement (SIMPLE / COMPLET) du
  * pressing ne sont modifiables que par l'administrateur de la plateforme.
  * =============================================================================
@@ -30,6 +31,8 @@ export class ModifierMonPressingDto {
   @IsOptional() @IsBoolean() retraitPartielAutorise?: boolean;
   @IsOptional() @IsString() @MaxLength(500) enteteTicket?: string;
   @IsOptional() @IsString() @MaxLength(500) piedTicket?: string;
+  /** Conditions générales, en bas du ticket de dépôt */
+  @IsOptional() @IsString() @MaxLength(1000) conditionsTicket?: string;
 }
 
 @Controller('mon-pressing')

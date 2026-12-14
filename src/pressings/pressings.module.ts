@@ -10,6 +10,8 @@
  *   POST  /admin/pressings/:id/suspendre      suspendre (motif obligatoire)
  *   POST  /admin/pressings/:id/reactiver      réactiver
  *   POST  /admin/pressings/:id/abonnements    nouvel abonnement (renouvellement)
+ *   POST  /admin/pressings/:id/essai          prolonger la période d'essai (nouvelle date de fin)
+ *   POST  /admin/pressings/:id/fin-essai      passer en client (fin de la période d'essai)
  *   (formules d'abonnement : voir formules/formules.module.ts)
  *
  * Réservé aux administrateurs de la plateforme. Toutes les actions sont
@@ -81,12 +83,19 @@ export class CreerPressingDto extends InfosPressingDto {
   @IsOptional() @IsInt({ message: "Choisissez une formule d'abonnement" }) formuleId?: number;
   @IsOptional() @IsDateString() finAbonnementLe?: string;
 
+  /** Fin de la période d'essai (absent = pas d'essai). Voir common/essai.ts */
+  @IsOptional() @IsDateString({}, { message: "Date de fin d'essai invalide" }) finEssaiLe?: string;
+
   @ValidateNested() @Type(() => AgenceInitialeDto) agence!: AgenceInitialeDto;
   @ValidateNested() @Type(() => GerantInitialDto) gerant!: GerantInitialDto;
 }
 
 export class MotifDto {
   @IsString() @IsNotEmpty({ message: 'Le motif est obligatoire' }) @MaxLength(300) motif!: string;
+}
+
+export class ProlongerEssaiDto {
+  @IsDateString({}, { message: "Date de fin d'essai invalide" }) finEssaiLe!: string;
 }
 
 export class NouvelAbonnementDto {
@@ -133,6 +142,10 @@ export class PressingsService {
   async creer(admin: UtilisateurConnecte, dto: CreerPressingDto) {
     // Abonnements en veille : pas de formule ni d'abonnement à la création
     let formule: FormuleAbonnement | null = null;
+    const finEssaiLe = dto.finEssaiLe ? new Date(dto.finEssaiLe) : null;
+    if (finEssaiLe && finEssaiLe <= new Date()) {
+      throw new BadRequestException("La fin de la période d'essai doit être dans le futur");
+    }
     if (abonnementsActifs()) {
       if (!dto.formuleId) throw new BadRequestException("Choisissez une formule d'abonnement");
       formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
@@ -149,6 +162,7 @@ export class PressingsService {
           email: dto.email,
           adresse: dto.adresse,
           modeCircuit: dto.modeCircuit ?? MODE_CIRCUIT.SIMPLE,
+          finEssaiLe,
         },
       });
       const agence = await tx.agence.create({
@@ -189,7 +203,7 @@ export class PressingsService {
       action: 'CREATION_PRESSING',
       entite: 'Pressing',
       entiteId: String(resultat.pressing.id),
-      details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, formule: formule?.code, gerant: resultat.gerant.matricule },
+      details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, formule: formule?.code, gerant: resultat.gerant.matricule, finEssaiLe: dto.finEssaiLe },
     });
     return resultat;
   }
@@ -212,6 +226,39 @@ export class PressingsService {
       entite: 'Pressing',
       entiteId: String(id),
       details: { ancienStatut: pressing.statut, motif },
+    });
+    return modifie;
+  }
+
+  /** Nouvelle date de fin d'essai (rouvre l'accès si l'essai avait expiré). */
+  async prolongerEssai(admin: UtilisateurConnecte, id: number, dto: ProlongerEssaiDto) {
+    const pressing = await this.trouver(id);
+    const finEssaiLe = new Date(dto.finEssaiLe);
+    if (finEssaiLe <= new Date()) throw new BadRequestException("La fin de la période d'essai doit être dans le futur");
+    const modifie = await this.prisma.pressing.update({ where: { id }, data: { finEssaiLe } });
+    await this.audit.enregistrer({
+      pressingId: id,
+      utilisateurId: admin.id,
+      action: 'ESSAI_PROLONGE',
+      entite: 'Pressing',
+      entiteId: String(id),
+      details: { ancienneFin: pressing.finEssaiLe, nouvelleFin: finEssaiLe },
+    });
+    return modifie;
+  }
+
+  /** Fin de l'essai : le pressing devient client, sans limite de date. */
+  async terminerEssai(admin: UtilisateurConnecte, id: number) {
+    const pressing = await this.trouver(id);
+    if (!pressing.finEssaiLe) return pressing;
+    const modifie = await this.prisma.pressing.update({ where: { id }, data: { finEssaiLe: null } });
+    await this.audit.enregistrer({
+      pressingId: id,
+      utilisateurId: admin.id,
+      action: 'ESSAI_CONVERTI',
+      entite: 'Pressing',
+      entiteId: String(id),
+      details: { ancienneFin: pressing.finEssaiLe },
     });
     return modifie;
   }
@@ -281,6 +328,18 @@ export class PressingsController {
   @HttpCode(200)
   async reactiver(@Param('id', ParseIntPipe) id: number, @UtilisateurCourant() u: UtilisateurConnecte) {
     return avecMessage(await this.service.changerStatut(u, id, STATUT_PRESSING.ACTIF), 'Pressing réactivé');
+  }
+
+  @Post('pressings/:id/essai')
+  @HttpCode(200)
+  async prolongerEssai(@Param('id', ParseIntPipe) id: number, @Body() dto: ProlongerEssaiDto, @UtilisateurCourant() u: UtilisateurConnecte) {
+    return avecMessage(await this.service.prolongerEssai(u, id, dto), "Période d'essai prolongée");
+  }
+
+  @Post('pressings/:id/fin-essai')
+  @HttpCode(200)
+  async terminerEssai(@Param('id', ParseIntPipe) id: number, @UtilisateurCourant() u: UtilisateurConnecte) {
+    return avecMessage(await this.service.terminerEssai(u, id), 'Pressing passé en client');
   }
 
   @Post('pressings/:id/abonnements')

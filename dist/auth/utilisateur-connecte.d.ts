@@ -17,6 +17,7 @@ export interface UtilisateurConnecte {
         statut: string;
         logoUrl: string | null;
         modeCircuit: string;
+        finEssaiLe: Date | null;
     } | null;
     roles: {
         code: string;

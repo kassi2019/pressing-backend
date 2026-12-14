@@ -92,6 +92,7 @@ export declare class RetraitsService {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;
@@ -282,6 +283,7 @@ export declare class RetraitsController {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;

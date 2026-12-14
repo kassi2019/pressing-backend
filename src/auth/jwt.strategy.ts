@@ -13,6 +13,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { STATUT_PRESSING } from '../common/constantes';
+import { erreurEssaiExpire, essaiExpire } from '../common/essai';
 import { chargerUtilisateurConnecte, UtilisateurConnecte } from './utilisateur-connecte';
 
 /** Contenu du jeton d'accès. */
@@ -43,6 +44,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (utilisateur.pressing?.statut === STATUT_PRESSING.FERME) {
       throw new UnauthorizedException('Ce pressing est fermé.');
     }
+    // Période d'essai terminée : la session est coupée immédiatement
+    if (essaiExpire(utilisateur.pressing)) throw erreurEssaiExpire();
     return utilisateur;
   }
 }

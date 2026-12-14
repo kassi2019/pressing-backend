@@ -57,8 +57,13 @@ model Pressing {
   retraitPartielAutorise Boolean  @default(true) @map("retrait_partiel_autorise")
   /// Circuit de traitement : SIMPLE (dépôt → retrait) | COMPLET (avec atelier)
   modeCircuit            String   @default("SIMPLE") @map("mode_circuit") @db.VarChar(10)
+  /// Fin de la période d'essai (null = pas en essai). Passée cette date,
+  /// plus aucun utilisateur du pressing ne peut se connecter (données conservées).
+  finEssaiLe             DateTime? @map("fin_essai_le") @db.DateTime2
   enteteTicket           String?  @map("entete_ticket") @db.NVarChar(500)
   piedTicket             String?  @map("pied_ticket") @db.NVarChar(500)
+  /// Conditions générales imprimées en bas du ticket de dépôt
+  conditionsTicket       String?  @map("conditions_ticket") @db.NVarChar(1000)
   /// Dernier numéro utilisé pour générer les matricules (PSC-0001, PSC-0002...)
   dernierMatricule       Int      @default(0) @map("dernier_matricule")
   creeLe                 DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2

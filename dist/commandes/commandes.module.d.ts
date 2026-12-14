@@ -90,6 +90,7 @@ export declare class ImpressionsService {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;
@@ -295,6 +296,7 @@ export declare class CommandesController {
             retraitPartielAutorise: boolean;
             enteteTicket: string;
             piedTicket: string;
+            conditionsTicket: string;
         };
         agence: {
             id: number;
@@ -506,6 +508,7 @@ export declare class CommandesController {
             retraitPartielAutorise: boolean;
             enteteTicket: string;
             piedTicket: string;
+            conditionsTicket: string;
         };
         agence: {
             id: number;
@@ -688,6 +691,7 @@ export declare class CommandesController {
             retraitPartielAutorise: boolean;
             enteteTicket: string;
             piedTicket: string;
+            conditionsTicket: string;
         };
         agence: {
             id: number;
@@ -879,6 +883,7 @@ export declare class CommandesController {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;

@@ -378,7 +378,7 @@ let CommandesService = class CommandesService {
                 agence: { select: { id: true, code: true, nom: true, adresse: true, telephone: true } },
                 client: { select: { id: true, nomComplet: true, telephone: true } },
                 creePar: { select: { matricule: true, nom: true, prenoms: true } },
-                pressing: { select: { nom: true, telephone: true, adresse: true, logoUrl: true, enteteTicket: true, piedTicket: true, devise: true, retraitPartielAutorise: true } },
+                pressing: { select: { nom: true, telephone: true, adresse: true, logoUrl: true, enteteTicket: true, piedTicket: true, conditionsTicket: true, devise: true, retraitPartielAutorise: true } },
                 supplements: { select: { id: true, libelle: true, montant: true } },
                 qrCodes: { where: { actif: true }, select: { jeton: true } },
                 vetements: {

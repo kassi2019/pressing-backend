@@ -18,6 +18,7 @@ const crypto_1 = require("crypto");
 const prisma_service_1 = require("../prisma/prisma.service");
 const audit_service_1 = require("../audit/audit.service");
 const constantes_1 = require("../common/constantes");
+const essai_1 = require("../common/essai");
 const matricule_1 = require("../common/matricule");
 const utilisateur_connecte_1 = require("./utilisateur-connecte");
 const MESSAGE_ECHEC = 'Matricule ou mot de passe incorrect';
@@ -33,7 +34,7 @@ let AuthService = class AuthService {
         const matricule = (0, matricule_1.normaliserMatricule)(matriculeSaisi);
         const utilisateur = await this.prisma.utilisateur.findUnique({
             where: { matricule },
-            include: { pressing: { select: { statut: true } } },
+            include: { pressing: { select: { statut: true, finEssaiLe: true } } },
         });
         if (utilisateur?.bloqueJusquA && utilisateur.bloqueJusquA > new Date()) {
             const minutes = Math.ceil((utilisateur.bloqueJusquA.getTime() - Date.now()) / 60000);
@@ -47,6 +48,8 @@ let AuthService = class AuthService {
         if (utilisateur.pressing?.statut === constantes_1.STATUT_PRESSING.FERME) {
             throw new common_1.UnauthorizedException('Ce pressing est fermé. Contactez le support.');
         }
+        if ((0, essai_1.essaiExpire)(utilisateur.pressing))
+            throw (0, essai_1.erreurEssaiExpire)();
         await this.prisma.utilisateur.update({
             where: { id: utilisateur.id },
             data: { echecsConnexion: 0, bloqueJusquA: null, derniereConnexion: new Date() },
@@ -64,7 +67,11 @@ let AuthService = class AuthService {
     async renouveler(jeton, client) {
         const enregistrement = await this.prisma.jetonRenouvellement.findUnique({
             where: { empreinte: empreinte(jeton) },
-            include: { utilisateur: { select: { id: true, matricule: true, actif: true, pressingId: true } } },
+            include: {
+                utilisateur: {
+                    select: { id: true, matricule: true, actif: true, pressingId: true, pressing: { select: { finEssaiLe: true } } },
+                },
+            },
         });
         if (!enregistrement)
             throw new common_1.UnauthorizedException('Session expirée, veuillez vous reconnecter.');
@@ -83,6 +90,8 @@ let AuthService = class AuthService {
         if (enregistrement.expireLe < new Date() || !enregistrement.utilisateur.actif) {
             throw new common_1.UnauthorizedException('Session expirée, veuillez vous reconnecter.');
         }
+        if ((0, essai_1.essaiExpire)(enregistrement.utilisateur.pressing))
+            throw (0, essai_1.erreurEssaiExpire)();
         const session = await this.ouvrirSession(enregistrement.utilisateur.id, enregistrement.utilisateur.matricule, client);
         await this.prisma.jetonRenouvellement.update({
             where: { id: enregistrement.id },

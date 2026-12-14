@@ -10,7 +10,7 @@ async function chargerUtilisateurConnecte(prisma, utilisateurId) {
     const u = await prisma.utilisateur.findUnique({
         where: { id: utilisateurId },
         include: {
-            pressing: { select: { id: true, code: true, nom: true, statut: true, logoUrl: true, modeCircuit: true } },
+            pressing: { select: { id: true, code: true, nom: true, statut: true, logoUrl: true, modeCircuit: true, finEssaiLe: true } },
             utilisateursRoles: {
                 include: { role: { include: { rolesPermissions: { include: { permission: true } } } } },
             },

@@ -30,7 +30,16 @@ export interface UtilisateurConnecte {
   actif: boolean;
   /** null pour un administrateur de la plateforme */
   pressingId: number | null;
-  pressing: { id: number; code: string; nom: string; statut: string; logoUrl: string | null; modeCircuit: string } | null;
+  pressing: {
+    id: number;
+    code: string;
+    nom: string;
+    statut: string;
+    logoUrl: string | null;
+    modeCircuit: string;
+    /** Fin de la période d'essai (null = pas en essai), voir common/essai.ts */
+    finEssaiLe: Date | null;
+  } | null;
   roles: { code: string; libelle: string }[];
   permissions: string[];
   /** Agences autorisées (toutes pour un gérant) */
@@ -48,7 +57,7 @@ export async function chargerUtilisateurConnecte(
   const u = await prisma.utilisateur.findUnique({
     where: { id: utilisateurId },
     include: {
-      pressing: { select: { id: true, code: true, nom: true, statut: true, logoUrl: true, modeCircuit: true } },
+      pressing: { select: { id: true, code: true, nom: true, statut: true, logoUrl: true, modeCircuit: true, finEssaiLe: true } },
       utilisateursRoles: {
         include: { role: { include: { rolesPermissions: { include: { permission: true } } } } },
       },

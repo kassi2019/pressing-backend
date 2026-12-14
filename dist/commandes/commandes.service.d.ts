@@ -83,6 +83,7 @@ export declare class CommandesService {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;
@@ -301,6 +302,7 @@ export declare class CommandesService {
             retraitPartielAutorise: boolean;
             enteteTicket: string;
             piedTicket: string;
+            conditionsTicket: string;
         };
         agence: {
             id: number;
@@ -490,6 +492,7 @@ export declare class CommandesService {
             retraitPartielAutorise: boolean;
             enteteTicket: string;
             piedTicket: string;
+            conditionsTicket: string;
         };
         agence: {
             id: number;

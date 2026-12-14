@@ -91,6 +91,7 @@ export declare class CaisseService {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;
@@ -277,6 +278,7 @@ export declare class CaisseService {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;
@@ -818,6 +820,7 @@ export declare class PaiementsController {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;
@@ -1004,6 +1007,7 @@ export declare class PaiementsController {
                 retraitPartielAutorise: boolean;
                 enteteTicket: string;
                 piedTicket: string;
+                conditionsTicket: string;
             };
             agence: {
                 id: number;
