@@ -36,38 +36,38 @@ datasource db {
 
 /// Un pressing client de la plateforme (espace de données indépendant = "tenant").
 model Pressing {
-  id                     Int      @id @default(autoincrement()) @map("pressing_id")
+  id                     Int       @id @default(autoincrement()) @map("pressing_id")
   /// Code court unique, utilisé dans les matricules et numéros de commande (ex. PSC)
-  code                   String   @unique @db.VarChar(10)
+  code                   String    @unique @db.VarChar(10)
   /// Nom commercial
-  nom                    String   @db.NVarChar(160)
-  raisonSociale          String?  @map("raison_sociale") @db.NVarChar(200)
-  telephone              String?  @db.NVarChar(30)
-  email                  String?  @db.NVarChar(180)
-  adresse                String?  @db.NVarChar(300)
-  logoUrl                String?  @map("logo_url") @db.NVarChar(500)
+  nom                    String    @db.NVarChar(160)
+  raisonSociale          String?   @map("raison_sociale") @db.NVarChar(200)
+  telephone              String?   @db.NVarChar(30)
+  email                  String?   @db.NVarChar(180)
+  adresse                String?   @db.NVarChar(300)
+  logoUrl                String?   @map("logo_url") @db.NVarChar(500)
   /// ACTIF | SUSPENDU | FERME
-  statut                 String   @default("ACTIF") @db.VarChar(20)
-  devise                 String   @default("XOF") @db.VarChar(3)
-  fuseauHoraire          String   @default("Africa/Abidjan") @map("fuseau_horaire") @db.VarChar(60)
+  statut                 String    @default("ACTIF") @db.VarChar(20)
+  devise                 String    @default("XOF") @db.VarChar(3)
+  fuseauHoraire          String    @default("Africa/Abidjan") @map("fuseau_horaire") @db.VarChar(60)
   /// Délai standard de traitement (heures) pour proposer la date de retrait
-  delaiNormalHeures      Int      @default(48) @map("delai_normal_heures")
-  delaiExpressHeures     Int      @default(24) @map("delai_express_heures")
+  delaiNormalHeures      Int       @default(48) @map("delai_normal_heures")
+  delaiExpressHeures     Int       @default(24) @map("delai_express_heures")
   /// RG-010 : remise partielle des vêtements autorisée ou non
-  retraitPartielAutorise Boolean  @default(true) @map("retrait_partiel_autorise")
+  retraitPartielAutorise Boolean   @default(true) @map("retrait_partiel_autorise")
   /// Circuit de traitement : SIMPLE (dépôt → retrait) | COMPLET (avec atelier)
-  modeCircuit            String   @default("SIMPLE") @map("mode_circuit") @db.VarChar(10)
+  modeCircuit            String    @default("SIMPLE") @map("mode_circuit") @db.VarChar(10)
   /// Fin de la période d'essai (null = pas en essai). Passée cette date,
   /// plus aucun utilisateur du pressing ne peut se connecter (données conservées).
   finEssaiLe             DateTime? @map("fin_essai_le") @db.DateTime2
-  enteteTicket           String?  @map("entete_ticket") @db.NVarChar(500)
-  piedTicket             String?  @map("pied_ticket") @db.NVarChar(500)
+  enteteTicket           String?   @map("entete_ticket") @db.NVarChar(500)
+  piedTicket             String?   @map("pied_ticket") @db.NVarChar(500)
   /// Conditions générales imprimées en bas du ticket de dépôt
-  conditionsTicket       String?  @map("conditions_ticket") @db.NVarChar(1000)
+  conditionsTicket       String?   @map("conditions_ticket") @db.NVarChar(1000)
   /// Dernier numéro utilisé pour générer les matricules (PSC-0001, PSC-0002...)
-  dernierMatricule       Int      @default(0) @map("dernier_matricule")
-  creeLe                 DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
-  modifieLe              DateTime @updatedAt @map("modifie_le") @db.DateTime2
+  dernierMatricule       Int       @default(0) @map("dernier_matricule")
+  creeLe                 DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
+  modifieLe              DateTime  @updatedAt @map("modifie_le") @db.DateTime2
 
   agences         Agence[]
   utilisateurs    Utilisateur[]
@@ -184,6 +184,8 @@ model Utilisateur {
   actif              Boolean   @default(true)
   /// Remise maximale (en %) que l'utilisateur peut accorder sans autorisation
   remiseMaxPct       Decimal   @default(0) @map("remise_max_pct") @db.Decimal(5, 2)
+  /// Photo de profil : clé du fichier dans le stockage privé (NULL = initiales)
+  photoCle           String?   @map("photo_cle") @db.NVarChar(300)
   echecsConnexion    Int       @default(0) @map("echecs_connexion")
   bloqueJusquA       DateTime? @map("bloque_jusqu_a") @db.DateTime2
   derniereConnexion  DateTime? @map("derniere_connexion") @db.DateTime2
@@ -193,6 +195,7 @@ model Utilisateur {
   pressing             Pressing?             @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   utilisateursRoles    UtilisateurRole[]
   utilisateursAgences  UtilisateurAgence[]
+  utilisateursMenus    UtilisateurMenu[]
   jetons               JetonRenouvellement[]
   commandesCreees      Commande[]            @relation("CommandeCreePar")
   evenementsProduction EvenementProduction[]
@@ -225,6 +228,19 @@ model UtilisateurAgence {
 }
 
 /// Rôle : standard (pressing_id NULL, ex. GERANT) ou personnalisé par un pressing.
+/// Menus affectés à un utilisateur (src/common/menus.ts). Aucune ligne =
+/// menus selon ses rôles ; sinon seuls ces menus sont visibles.
+model UtilisateurMenu {
+  utilisateurId Int    @map("utilisateur_id")
+  menuCode      String @map("menu_code") @db.VarChar(40)
+  pressingId    Int?   @map("pressing_id")
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([utilisateurId, menuCode])
+  @@map("utilisateurs_menus")
+}
+
 model Role {
   id          Int      @id @default(autoincrement()) @map("role_id")
   pressingId  Int?     @map("pressing_id")
@@ -745,12 +761,12 @@ model Reclamation {
   creeLe        DateTime  @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
   clotureeLe    DateTime? @map("cloturee_le") @db.DateTime2
 
-  pressing    Pressing     @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  agence      Agence?      @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  commande    Commande     @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  vetement    Vetement?    @relation(fields: [vetementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  responsable Utilisateur? @relation("ReclamationResponsable", fields: [responsableId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  creePar     Utilisateur  @relation("ReclamationCreePar", fields: [creeParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pressing    Pressing           @relation(fields: [pressingId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  agence      Agence?            @relation(fields: [agenceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  commande    Commande           @relation(fields: [commandeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vetement    Vetement?          @relation(fields: [vetementId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  responsable Utilisateur?       @relation("ReclamationResponsable", fields: [responsableId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creePar     Utilisateur        @relation("ReclamationCreePar", fields: [creeParId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   photos      Photo[]
   suivis      SuiviReclamation[]
 

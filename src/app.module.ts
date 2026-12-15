@@ -34,6 +34,7 @@ import { RetraitsModule } from './retraits/retraits.module';
 import { PhotosModule } from './photos/photos.module';
 import { ReclamationsModule } from './reclamations/reclamations.module';
 import { RapportsModule } from './rapports/rapports.module';
+import { ProfilModule } from './profil/profil.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { RapportsModule } from './rapports/rapports.module';
     PhotosModule,
     ReclamationsModule,
     RapportsModule,
+    ProfilModule,
   ],
   providers: [
     // L'ordre compte : connexion, puis permissions, puis pressing actif

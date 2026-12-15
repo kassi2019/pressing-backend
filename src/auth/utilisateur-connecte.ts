@@ -10,13 +10,16 @@
  *   - pressingId : le pressing de l'utilisateur (TenantContext du cahier §8.5).
  *     C'est la SEULE source du pressing pour filtrer les données ;
  *   - agenceIds  : les agences auxquelles il a accès ;
- *   - permissions: la liste des permissions de ses rôles.
+ *   - permissions: la liste des permissions de ses rôles (+ celles des menus
+ *                  qui lui sont affectés, voir common/menus.ts) ;
+ *   - menus      : menus affectés (null = menus selon ses rôles).
  * =============================================================================
  */
 import { ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PERMISSIONS_ADMIN_PLATEFORME, ROLE_TOUTES_AGENCES } from '../common/permissions';
 import { abonnementsActifs } from '../common/abonnement';
+import { permissionsDesMenus } from '../common/menus';
 
 export interface UtilisateurConnecte {
   id: number;
@@ -42,6 +45,11 @@ export interface UtilisateurConnecte {
   } | null;
   roles: { code: string; libelle: string }[];
   permissions: string[];
+  /** Menus affectés à l'utilisateur ; null = menus selon ses rôles */
+  menus: string[] | null;
+  /** Photo de profil présente ; photoVersion change à chaque modification (cache) */
+  aPhoto: boolean;
+  photoVersion: number | null;
   /** Agences autorisées (toutes pour un gérant) */
   agences: { id: number; code: string; nom: string }[];
   agenceIds: number[];
@@ -62,6 +70,7 @@ export async function chargerUtilisateurConnecte(
         include: { role: { include: { rolesPermissions: { include: { permission: true } } } } },
       },
       utilisateursAgences: { include: { agence: { select: { id: true, code: true, nom: true, actif: true } } } },
+      utilisateursMenus: { select: { menuCode: true } },
     },
   });
   if (!u) return null;
@@ -71,6 +80,8 @@ export async function chargerUtilisateurConnecte(
   for (const role of roles) {
     for (const rp of role.rolesPermissions) permissions.add(rp.permission.code);
   }
+  const menus = u.utilisateursMenus.length ? u.utilisateursMenus.map((m) => m.menuCode) : null;
+  if (menus) permissionsDesMenus(menus).forEach((p) => permissions.add(p));
   if (u.estAdminPlateforme) PERMISSIONS_ADMIN_PLATEFORME.forEach((p) => permissions.add(p));
 
   // Agences : toutes celles du pressing pour un gérant, sinon celles affectées
@@ -104,6 +115,9 @@ export async function chargerUtilisateurConnecte(
     pressing: u.pressing,
     roles: roles.map((r) => ({ code: r.code, libelle: r.libelle })),
     permissions: [...permissions].sort(),
+    menus,
+    aPhoto: !!u.photoCle,
+    photoVersion: u.photoCle ? u.modifieLe.getTime() : null,
     agences,
     agenceIds: agences.map((a) => a.id),
     abonnementsActifs: abonnementsActifs(),

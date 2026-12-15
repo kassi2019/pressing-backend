@@ -27,7 +27,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -93,27 +93,49 @@ export class PhotosService {
     legende?: string,
   ) {
     const pressingId = exigerPressing(u);
-    if (!fichier?.buffer?.length) throw new BadRequestException('Aucune photo reçue');
-    const format = formatImage(fichier.buffer);
-    if (!format) throw new BadRequestException('Format non accepté : envoyez une photo JPEG, PNG ou WebP.');
-
     const deja = await this.prisma.photo.count({ where: { pressingId, ...rattachement } });
     if (deja >= MAX_PHOTOS_PAR_OBJET) throw new BadRequestException(`${MAX_PHOTOS_PAR_OBJET} photos au maximum`);
 
     const maintenant = new Date();
     const mois = maintenant.toISOString().slice(0, 7);
-    const cle = `p${pressingId}/${mois}/${randomUUID()}.${format.ext}`;
-    const chemin = this.chemin(cle);
-    await mkdir(path.dirname(chemin), { recursive: true });
-    await writeFile(chemin, fichier.buffer, { flag: 'wx' });
+    const { cle, mime: typeMime } = await this.ecrireImage(`p${pressingId}/${mois}`, fichier);
 
     return this.prisma.photo.create({
       data: {
-        pressingId, ...rattachement, cleFichier: cle, typeMime: format.mime, type, creeParId: u.id, creeLe: maintenant,
+        pressingId, ...rattachement, cleFichier: cle, typeMime, type, creeParId: u.id, creeLe: maintenant,
         tailleOctets: fichier.size, legende: legende?.trim() || null,
       },
       select: CHAMPS_PHOTO,
     });
+  }
+
+  /**
+   * Vérifie le contenu réel de l'image puis l'écrit dans le stockage privé,
+   * sous le dossier « prefixe ». Renvoie la clé du fichier et son type.
+   */
+  async ecrireImage(prefixe: string, fichier: FichierRecu | undefined) {
+    if (!fichier?.buffer?.length) throw new BadRequestException('Aucune photo reçue');
+    const format = formatImage(fichier.buffer);
+    if (!format) throw new BadRequestException('Format non accepté : envoyez une photo JPEG, PNG ou WebP.');
+    const cle = `${prefixe}/${randomUUID()}.${format.ext}`;
+    const chemin = this.chemin(cle);
+    await mkdir(path.dirname(chemin), { recursive: true });
+    await writeFile(chemin, fichier.buffer, { flag: 'wx' });
+    return { cle, mime: format.mime };
+  }
+
+  /** Envoie une image du stockage (les droits ont été vérifiés par l'appelant). */
+  fluxImage(cle: string, nom: string) {
+    const chemin = this.chemin(cle);
+    if (!existsSync(chemin)) throw new NotFoundException('Fichier de la photo introuvable sur le serveur');
+    const ext = path.extname(cle).slice(1);
+    const type = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext] ?? 'application/octet-stream';
+    return new StreamableFile(createReadStream(chemin), { type, disposition: `inline; filename="${nom}.${ext}"` });
+  }
+
+  /** Supprime un fichier du stockage (photo de profil remplacée) ; erreurs ignorées. */
+  async supprimerFichier(cle: string) {
+    await unlink(this.chemin(cle)).catch(() => undefined);
   }
 
   /** Chemin complet d'une clé, sans jamais sortir du dossier de stockage. */
