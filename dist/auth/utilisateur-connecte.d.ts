@@ -17,6 +17,7 @@ export interface UtilisateurConnecte {
         statut: string;
         logoUrl: string | null;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
     } | null;
     roles: {
@@ -24,6 +25,9 @@ export interface UtilisateurConnecte {
         libelle: string;
     }[];
     permissions: string[];
+    menus: string[] | null;
+    aPhoto: boolean;
+    photoVersion: number | null;
     agences: {
         id: number;
         code: string;

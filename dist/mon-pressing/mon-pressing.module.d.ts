@@ -66,6 +66,7 @@ export declare class MonPressingController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -90,6 +91,7 @@ export declare class MonPressingController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;

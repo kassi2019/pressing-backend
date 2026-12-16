@@ -8,6 +8,10 @@ export declare const MODE_CIRCUIT: {
     readonly COMPLET: "COMPLET";
 };
 export type ModeCircuit = (typeof MODE_CIRCUIT)[keyof typeof MODE_CIRCUIT];
+export declare const TYPE_IMPRIMANTE: {
+    readonly THERMIQUE: "THERMIQUE";
+    readonly A4: "A4";
+};
 export declare const STATUT_ABONNEMENT: {
     readonly ACTIF: "ACTIF";
     readonly EXPIRE: "EXPIRE";

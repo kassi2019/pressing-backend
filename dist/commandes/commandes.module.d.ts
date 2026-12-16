@@ -88,6 +88,7 @@ export declare class ImpressionsService {
                 logoUrl: string;
                 devise: string;
                 retraitPartielAutorise: boolean;
+                typeImprimante: string;
                 enteteTicket: string;
                 piedTicket: string;
                 conditionsTicket: string;
@@ -98,6 +99,7 @@ export declare class ImpressionsService {
                 nom: string;
                 telephone: string;
                 adresse: string;
+                demiFeuilleDisponible: boolean;
             };
             supplements: {
                 id: number;
@@ -294,6 +296,7 @@ export declare class CommandesController {
             logoUrl: string;
             devise: string;
             retraitPartielAutorise: boolean;
+            typeImprimante: string;
             enteteTicket: string;
             piedTicket: string;
             conditionsTicket: string;
@@ -304,6 +307,7 @@ export declare class CommandesController {
             nom: string;
             telephone: string;
             adresse: string;
+            demiFeuilleDisponible: boolean;
         };
         supplements: {
             id: number;
@@ -506,6 +510,7 @@ export declare class CommandesController {
             logoUrl: string;
             devise: string;
             retraitPartielAutorise: boolean;
+            typeImprimante: string;
             enteteTicket: string;
             piedTicket: string;
             conditionsTicket: string;
@@ -516,6 +521,7 @@ export declare class CommandesController {
             nom: string;
             telephone: string;
             adresse: string;
+            demiFeuilleDisponible: boolean;
         };
         supplements: {
             id: number;
@@ -689,6 +695,7 @@ export declare class CommandesController {
             logoUrl: string;
             devise: string;
             retraitPartielAutorise: boolean;
+            typeImprimante: string;
             enteteTicket: string;
             piedTicket: string;
             conditionsTicket: string;
@@ -699,6 +706,7 @@ export declare class CommandesController {
             nom: string;
             telephone: string;
             adresse: string;
+            demiFeuilleDisponible: boolean;
         };
         supplements: {
             id: number;
@@ -881,6 +889,7 @@ export declare class CommandesController {
                 logoUrl: string;
                 devise: string;
                 retraitPartielAutorise: boolean;
+                typeImprimante: string;
                 enteteTicket: string;
                 piedTicket: string;
                 conditionsTicket: string;
@@ -891,6 +900,7 @@ export declare class CommandesController {
                 nom: string;
                 telephone: string;
                 adresse: string;
+                demiFeuilleDisponible: boolean;
             };
             supplements: {
                 id: number;

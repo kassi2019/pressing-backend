@@ -89,6 +89,7 @@ export declare class CaisseService {
                 logoUrl: string;
                 devise: string;
                 retraitPartielAutorise: boolean;
+                typeImprimante: string;
                 enteteTicket: string;
                 piedTicket: string;
                 conditionsTicket: string;
@@ -99,6 +100,7 @@ export declare class CaisseService {
                 nom: string;
                 telephone: string;
                 adresse: string;
+                demiFeuilleDisponible: boolean;
             };
             supplements: {
                 id: number;
@@ -276,6 +278,7 @@ export declare class CaisseService {
                 logoUrl: string;
                 devise: string;
                 retraitPartielAutorise: boolean;
+                typeImprimante: string;
                 enteteTicket: string;
                 piedTicket: string;
                 conditionsTicket: string;
@@ -286,6 +289,7 @@ export declare class CaisseService {
                 nom: string;
                 telephone: string;
                 adresse: string;
+                demiFeuilleDisponible: boolean;
             };
             supplements: {
                 id: number;
@@ -818,6 +822,7 @@ export declare class PaiementsController {
                 logoUrl: string;
                 devise: string;
                 retraitPartielAutorise: boolean;
+                typeImprimante: string;
                 enteteTicket: string;
                 piedTicket: string;
                 conditionsTicket: string;
@@ -828,6 +833,7 @@ export declare class PaiementsController {
                 nom: string;
                 telephone: string;
                 adresse: string;
+                demiFeuilleDisponible: boolean;
             };
             supplements: {
                 id: number;
@@ -1005,6 +1011,7 @@ export declare class PaiementsController {
                 logoUrl: string;
                 devise: string;
                 retraitPartielAutorise: boolean;
+                typeImprimante: string;
                 enteteTicket: string;
                 piedTicket: string;
                 conditionsTicket: string;
@@ -1015,6 +1022,7 @@ export declare class PaiementsController {
                 nom: string;
                 telephone: string;
                 adresse: string;
+                demiFeuilleDisponible: boolean;
             };
             supplements: {
                 id: number;

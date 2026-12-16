@@ -21,6 +21,7 @@ const audit_service_1 = require("../audit/audit.service");
 const permissions_1 = require("../common/permissions");
 const reponse_1 = require("../common/reponse");
 const matricule_1 = require("../common/matricule");
+const menus_1 = require("../common/menus");
 const abonnement_1 = require("../common/abonnement");
 const auth_dto_1 = require("../auth/auth.dto");
 const decorateurs_1 = require("../auth/decorateurs");
@@ -72,6 +73,12 @@ __decorate([
     (0, class_validator_1.IsInt)({ each: true }),
     __metadata("design:type", Array)
 ], ChampsUtilisateurDto.prototype, "agenceIds", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsArray)(),
+    (0, class_validator_1.IsIn)(menus_1.CODES_MENUS, { each: true, message: 'Menu inconnu' }),
+    __metadata("design:type", Array)
+], ChampsUtilisateurDto.prototype, "menus", void 0);
 class CreerUtilisateurDto extends ChampsUtilisateurDto {
 }
 exports.CreerUtilisateurDto = CreerUtilisateurDto;
@@ -121,6 +128,9 @@ const SELECTION = {
     derniereConnexion: true,
     bloqueJusquA: true,
     creeLe: true,
+    modifieLe: true,
+    photoCle: true,
+    utilisateursMenus: { select: { menuCode: true } },
     utilisateursRoles: { select: { role: { select: { id: true, code: true, libelle: true } } } },
     utilisateursAgences: { select: { agence: { select: { id: true, code: true, nom: true } } } },
 };
@@ -156,6 +166,7 @@ let UtilisateursService = class UtilisateursService {
                     doitChangerMdp: true,
                     utilisateursRoles: { create: dto.roleIds.map((roleId) => ({ roleId, pressingId })) },
                     utilisateursAgences: { create: (dto.agenceIds ?? []).map((agenceId) => ({ agenceId, pressingId })) },
+                    utilisateursMenus: { create: [...new Set(dto.menus ?? [])].map((menuCode) => ({ menuCode, pressingId })) },
                 },
                 select: SELECTION,
             });
@@ -166,7 +177,7 @@ let UtilisateursService = class UtilisateursService {
             action: 'CREATION',
             entite: 'Utilisateur',
             entiteId: String(cree.id),
-            details: { matricule: cree.matricule, roleIds: dto.roleIds, agenceIds: dto.agenceIds },
+            details: { matricule: cree.matricule, roleIds: dto.roleIds, agenceIds: dto.agenceIds, menus: dto.menus },
         });
         return aplatir(cree);
     }
@@ -188,7 +199,7 @@ let UtilisateursService = class UtilisateursService {
         }
         if (dto.actif === true && !existant.actif)
             await (0, abonnement_1.verifierLimiteUtilisateurs)(this.prisma, pressingId);
-        const { roleIds, agenceIds, ...champs } = dto;
+        const { roleIds, agenceIds, menus, ...champs } = dto;
         const modifie = await this.prisma.$transaction(async (tx) => {
             if (roleIds) {
                 await tx.utilisateurRole.deleteMany({ where: { utilisateurId: id } });
@@ -197,6 +208,12 @@ let UtilisateursService = class UtilisateursService {
             if (agenceIds) {
                 await tx.utilisateurAgence.deleteMany({ where: { utilisateurId: id } });
                 await tx.utilisateurAgence.createMany({ data: agenceIds.map((agenceId) => ({ utilisateurId: id, agenceId, pressingId })) });
+            }
+            if (menus !== undefined) {
+                await tx.utilisateurMenu.deleteMany({ where: { utilisateurId: id } });
+                const codes = [...new Set(menus ?? [])];
+                if (codes.length)
+                    await tx.utilisateurMenu.createMany({ data: codes.map((menuCode) => ({ utilisateurId: id, menuCode, pressingId })) });
             }
             return tx.utilisateur.update({ where: { id }, data: champs, select: SELECTION });
         });
@@ -240,11 +257,14 @@ exports.UtilisateursService = UtilisateursService = __decorate([
         audit_service_1.AuditService])
 ], UtilisateursService);
 function aplatir(u) {
-    const { utilisateursRoles, utilisateursAgences, ...reste } = u;
+    const { utilisateursRoles, utilisateursAgences, utilisateursMenus, photoCle, modifieLe, ...reste } = u;
     return {
         ...reste,
         roles: utilisateursRoles.map((ur) => ur.role),
         agences: utilisateursAgences.map((ua) => ua.agence),
+        menus: utilisateursMenus.length ? utilisateursMenus.map((m) => m.menuCode) : null,
+        aPhoto: !!photoCle,
+        photoVersion: photoCle ? modifieLe.getTime() : null,
     };
 }
 let UtilisateursController = class UtilisateursController {

@@ -3,7 +3,7 @@
  */
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Max,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsPositive, IsString, Max,
   MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { MOYEN_PAIEMENT, PRIORITE } from '../common/constantes';
@@ -94,4 +94,10 @@ export class DemanderImpressionDto {
 export class ResultatImpressionDto {
   @IsIn(['IMPRIME', 'ECHEC']) statut!: string;
   @IsOptional() @IsString() @MaxLength(500) messageErreur?: string;
+  /**
+   * Imprimante A4 : reste-t-il, après ce reçu, une demi-feuille pour le client
+   * suivant de l'agence ? (reçu imprimé en haut d'une feuille neuve → oui ;
+   * imprimé sur la demi-feuille restante → non). Absent : inchangé.
+   */
+  @IsOptional() @IsBoolean() demiFeuilleRestante?: boolean;
 }

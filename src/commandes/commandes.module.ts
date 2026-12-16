@@ -88,6 +88,13 @@ export class ImpressionsService {
     if (!impression) throw new NotFoundException('Impression introuvable');
     if (impression.demandeeParId !== u.id) throw new ForbiddenException('Seule la personne qui a lancé l’impression peut la confirmer');
     if (impression.statut !== 'EN_ATTENTE') throw new BadRequestException('Cette impression est déjà confirmée');
+    // Imprimante A4 : demi-feuille restante (ou non) pour le prochain reçu de l'agence
+    if (dto.statut === 'IMPRIME' && dto.demiFeuilleRestante !== undefined && impression.commandeId) {
+      const commande = await this.prisma.commande.findFirst({ where: { id: impression.commandeId, pressingId }, select: { agenceId: true } });
+      if (commande) {
+        await this.prisma.agence.update({ where: { id: commande.agenceId }, data: { demiFeuilleDisponible: dto.demiFeuilleRestante } });
+      }
+    }
     return this.prisma.impression.update({
       where: { id },
       data: {

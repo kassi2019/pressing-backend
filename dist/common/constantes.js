@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TYPE_PHOTO = exports.STATUTS_RECLAMATION_ACTIFS = exports.STATUT_RECLAMATION = exports.TYPE_RECLAMATION = exports.PREFIXE_MATRICULE_ADMIN = exports.MOYEN_PAIEMENT = exports.TYPE_PAIEMENT = exports.PRIORITE = exports.STATUTS_EN_PRODUCTION = exports.STATUT_COMMANDE = exports.STATUT_VETEMENT = exports.STATUT_ABONNEMENT = exports.MODE_CIRCUIT = exports.STATUT_PRESSING = void 0;
+exports.TYPE_PHOTO = exports.STATUTS_RECLAMATION_ACTIFS = exports.STATUT_RECLAMATION = exports.TYPE_RECLAMATION = exports.PREFIXE_MATRICULE_ADMIN = exports.MOYEN_PAIEMENT = exports.TYPE_PAIEMENT = exports.PRIORITE = exports.STATUTS_EN_PRODUCTION = exports.STATUT_COMMANDE = exports.STATUT_VETEMENT = exports.STATUT_ABONNEMENT = exports.TYPE_IMPRIMANTE = exports.MODE_CIRCUIT = exports.STATUT_PRESSING = void 0;
 exports.STATUT_PRESSING = {
     ACTIF: 'ACTIF',
     SUSPENDU: 'SUSPENDU',
@@ -9,6 +9,10 @@ exports.STATUT_PRESSING = {
 exports.MODE_CIRCUIT = {
     SIMPLE: 'SIMPLE',
     COMPLET: 'COMPLET',
+};
+exports.TYPE_IMPRIMANTE = {
+    THERMIQUE: 'THERMIQUE',
+    A4: 'A4',
 };
 exports.STATUT_ABONNEMENT = {
     ACTIF: 'ACTIF',

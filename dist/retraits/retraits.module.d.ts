@@ -90,6 +90,7 @@ export declare class RetraitsService {
                 logoUrl: string;
                 devise: string;
                 retraitPartielAutorise: boolean;
+                typeImprimante: string;
                 enteteTicket: string;
                 piedTicket: string;
                 conditionsTicket: string;
@@ -100,6 +101,7 @@ export declare class RetraitsService {
                 nom: string;
                 telephone: string;
                 adresse: string;
+                demiFeuilleDisponible: boolean;
             };
             supplements: {
                 id: number;
@@ -281,6 +283,7 @@ export declare class RetraitsController {
                 logoUrl: string;
                 devise: string;
                 retraitPartielAutorise: boolean;
+                typeImprimante: string;
                 enteteTicket: string;
                 piedTicket: string;
                 conditionsTicket: string;
@@ -291,6 +294,7 @@ export declare class RetraitsController {
                 nom: string;
                 telephone: string;
                 adresse: string;
+                demiFeuilleDisponible: boolean;
             };
             supplements: {
                 id: number;

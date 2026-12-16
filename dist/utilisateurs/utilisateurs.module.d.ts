@@ -9,6 +9,7 @@ declare class ChampsUtilisateurDto {
     remiseMaxPct?: number;
     roleIds?: number[];
     agenceIds?: number[];
+    menus?: string[] | null;
 }
 export declare class CreerUtilisateurDto extends ChampsUtilisateurDto {
     nom: string;
@@ -31,11 +32,13 @@ export declare class UtilisateursService {
         nom: string;
         telephone: string;
         email: string;
+        modifieLe: Date;
         matricule: string;
         prenoms: string;
         doitChangerMdp: boolean;
         actif: boolean;
         remiseMaxPct: import("@prisma/client/runtime/library").Decimal;
+        photoCle: string;
         bloqueJusquA: Date;
         derniereConnexion: Date;
         utilisateursRoles: {
@@ -52,9 +55,15 @@ export declare class UtilisateursService {
                 nom: string;
             };
         }[];
-    }, "utilisateursRoles" | "utilisateursAgences"> & {
+        utilisateursMenus: {
+            menuCode: string;
+        }[];
+    }, "modifieLe" | "photoCle" | "utilisateursRoles" | "utilisateursAgences" | "utilisateursMenus"> & {
         roles: unknown[];
         agences: unknown[];
+        menus: string[];
+        aPhoto: boolean;
+        photoVersion: number;
     })[]>;
     creer(u: UtilisateurConnecte, dto: CreerUtilisateurDto): Promise<Omit<{
         creeLe: Date;
@@ -62,11 +71,13 @@ export declare class UtilisateursService {
         nom: string;
         telephone: string;
         email: string;
+        modifieLe: Date;
         matricule: string;
         prenoms: string;
         doitChangerMdp: boolean;
         actif: boolean;
         remiseMaxPct: import("@prisma/client/runtime/library").Decimal;
+        photoCle: string;
         bloqueJusquA: Date;
         derniereConnexion: Date;
         utilisateursRoles: {
@@ -83,9 +94,15 @@ export declare class UtilisateursService {
                 nom: string;
             };
         }[];
-    }, "utilisateursRoles" | "utilisateursAgences"> & {
+        utilisateursMenus: {
+            menuCode: string;
+        }[];
+    }, "modifieLe" | "photoCle" | "utilisateursRoles" | "utilisateursAgences" | "utilisateursMenus"> & {
         roles: unknown[];
         agences: unknown[];
+        menus: string[];
+        aPhoto: boolean;
+        photoVersion: number;
     }>;
     modifier(u: UtilisateurConnecte, id: number, dto: ModifierUtilisateurDto): Promise<Omit<{
         creeLe: Date;
@@ -93,11 +110,13 @@ export declare class UtilisateursService {
         nom: string;
         telephone: string;
         email: string;
+        modifieLe: Date;
         matricule: string;
         prenoms: string;
         doitChangerMdp: boolean;
         actif: boolean;
         remiseMaxPct: import("@prisma/client/runtime/library").Decimal;
+        photoCle: string;
         bloqueJusquA: Date;
         derniereConnexion: Date;
         utilisateursRoles: {
@@ -114,9 +133,15 @@ export declare class UtilisateursService {
                 nom: string;
             };
         }[];
-    }, "utilisateursRoles" | "utilisateursAgences"> & {
+        utilisateursMenus: {
+            menuCode: string;
+        }[];
+    }, "modifieLe" | "photoCle" | "utilisateursRoles" | "utilisateursAgences" | "utilisateursMenus"> & {
         roles: unknown[];
         agences: unknown[];
+        menus: string[];
+        aPhoto: boolean;
+        photoVersion: number;
     }>;
     reinitialiserMotDePasse(u: UtilisateurConnecte, id: number, motDePasse: string): Promise<void>;
     private verifierRolesEtAgences;
@@ -130,11 +155,13 @@ export declare class UtilisateursController {
         nom: string;
         telephone: string;
         email: string;
+        modifieLe: Date;
         matricule: string;
         prenoms: string;
         doitChangerMdp: boolean;
         actif: boolean;
         remiseMaxPct: import("@prisma/client/runtime/library").Decimal;
+        photoCle: string;
         bloqueJusquA: Date;
         derniereConnexion: Date;
         utilisateursRoles: {
@@ -151,9 +178,15 @@ export declare class UtilisateursController {
                 nom: string;
             };
         }[];
-    }, "utilisateursRoles" | "utilisateursAgences"> & {
+        utilisateursMenus: {
+            menuCode: string;
+        }[];
+    }, "modifieLe" | "photoCle" | "utilisateursRoles" | "utilisateursAgences" | "utilisateursMenus"> & {
         roles: unknown[];
         agences: unknown[];
+        menus: string[];
+        aPhoto: boolean;
+        photoVersion: number;
     })[]>;
     creer(dto: CreerUtilisateurDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<Omit<{
         creeLe: Date;
@@ -161,11 +194,13 @@ export declare class UtilisateursController {
         nom: string;
         telephone: string;
         email: string;
+        modifieLe: Date;
         matricule: string;
         prenoms: string;
         doitChangerMdp: boolean;
         actif: boolean;
         remiseMaxPct: import("@prisma/client/runtime/library").Decimal;
+        photoCle: string;
         bloqueJusquA: Date;
         derniereConnexion: Date;
         utilisateursRoles: {
@@ -182,9 +217,15 @@ export declare class UtilisateursController {
                 nom: string;
             };
         }[];
-    }, "utilisateursRoles" | "utilisateursAgences"> & {
+        utilisateursMenus: {
+            menuCode: string;
+        }[];
+    }, "modifieLe" | "photoCle" | "utilisateursRoles" | "utilisateursAgences" | "utilisateursMenus"> & {
         roles: unknown[];
         agences: unknown[];
+        menus: string[];
+        aPhoto: boolean;
+        photoVersion: number;
     }>>;
     modifier(id: number, dto: ModifierUtilisateurDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<Omit<{
         creeLe: Date;
@@ -192,11 +233,13 @@ export declare class UtilisateursController {
         nom: string;
         telephone: string;
         email: string;
+        modifieLe: Date;
         matricule: string;
         prenoms: string;
         doitChangerMdp: boolean;
         actif: boolean;
         remiseMaxPct: import("@prisma/client/runtime/library").Decimal;
+        photoCle: string;
         bloqueJusquA: Date;
         derniereConnexion: Date;
         utilisateursRoles: {
@@ -213,9 +256,15 @@ export declare class UtilisateursController {
                 nom: string;
             };
         }[];
-    }, "utilisateursRoles" | "utilisateursAgences"> & {
+        utilisateursMenus: {
+            menuCode: string;
+        }[];
+    }, "modifieLe" | "photoCle" | "utilisateursRoles" | "utilisateursAgences" | "utilisateursMenus"> & {
         roles: unknown[];
         agences: unknown[];
+        menus: string[];
+        aPhoto: boolean;
+        photoVersion: number;
     }>>;
     reinitialiser(id: number, dto: ReinitialiserMdpDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<any>>;
 }

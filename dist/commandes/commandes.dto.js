@@ -242,4 +242,9 @@ __decorate([
     (0, class_validator_1.MaxLength)(500),
     __metadata("design:type", String)
 ], ResultatImpressionDto.prototype, "messageErreur", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], ResultatImpressionDto.prototype, "demiFeuilleRestante", void 0);
 //# sourceMappingURL=commandes.dto.js.map

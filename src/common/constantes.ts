@@ -29,6 +29,17 @@ export const MODE_CIRCUIT = {
 } as const;
 export type ModeCircuit = (typeof MODE_CIRCUIT)[keyof typeof MODE_CIRCUIT];
 
+/**
+ * Imprimante des reçus du pressing (choisie par l'administrateur de la plateforme) :
+ *   THERMIQUE : rouleau 80 / 58 mm ;
+ *   A4        : un reçu par demi-feuille A4 (A5 paysage), au plus 8 lignes
+ *               d'articles par reçu, ligne de découpe entre les deux moitiés.
+ */
+export const TYPE_IMPRIMANTE = {
+  THERMIQUE: 'THERMIQUE',
+  A4: 'A4',
+} as const;
+
 /** Statut d'un abonnement. */
 export const STATUT_ABONNEMENT = {
   ACTIF: 'ACTIF',

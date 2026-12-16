@@ -48,4 +48,5 @@ export declare class DemanderImpressionDto {
 export declare class ResultatImpressionDto {
     statut: string;
     messageErreur?: string;
+    demiFeuilleRestante?: boolean;
 }

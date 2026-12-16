@@ -375,10 +375,10 @@ let CommandesService = class CommandesService {
         const c = await this.prisma.commande.findFirst({
             where: { id, pressingId },
             include: {
-                agence: { select: { id: true, code: true, nom: true, adresse: true, telephone: true } },
+                agence: { select: { id: true, code: true, nom: true, adresse: true, telephone: true, demiFeuilleDisponible: true } },
                 client: { select: { id: true, nomComplet: true, telephone: true } },
                 creePar: { select: { matricule: true, nom: true, prenoms: true } },
-                pressing: { select: { nom: true, telephone: true, adresse: true, logoUrl: true, enteteTicket: true, piedTicket: true, conditionsTicket: true, devise: true, retraitPartielAutorise: true } },
+                pressing: { select: { nom: true, telephone: true, adresse: true, logoUrl: true, enteteTicket: true, piedTicket: true, conditionsTicket: true, devise: true, retraitPartielAutorise: true, typeImprimante: true } },
                 supplements: { select: { id: true, libelle: true, montant: true } },
                 qrCodes: { where: { actif: true }, select: { jeton: true } },
                 vetements: {

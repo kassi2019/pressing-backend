@@ -66,27 +66,42 @@ let PhotosService = class PhotosService {
     }
     async enregistrer(u, fichier, rattachement, type, legende) {
         const pressingId = (0, utilisateur_connecte_1.exigerPressing)(u);
-        if (!fichier?.buffer?.length)
-            throw new common_1.BadRequestException('Aucune photo reçue');
-        const format = formatImage(fichier.buffer);
-        if (!format)
-            throw new common_1.BadRequestException('Format non accepté : envoyez une photo JPEG, PNG ou WebP.');
         const deja = await this.prisma.photo.count({ where: { pressingId, ...rattachement } });
         if (deja >= exports.MAX_PHOTOS_PAR_OBJET)
             throw new common_1.BadRequestException(`${exports.MAX_PHOTOS_PAR_OBJET} photos au maximum`);
         const maintenant = new Date();
         const mois = maintenant.toISOString().slice(0, 7);
-        const cle = `p${pressingId}/${mois}/${(0, node_crypto_1.randomUUID)()}.${format.ext}`;
-        const chemin = this.chemin(cle);
-        await (0, promises_1.mkdir)(path.dirname(chemin), { recursive: true });
-        await (0, promises_1.writeFile)(chemin, fichier.buffer, { flag: 'wx' });
+        const { cle, mime: typeMime } = await this.ecrireImage(`p${pressingId}/${mois}`, fichier);
         return this.prisma.photo.create({
             data: {
-                pressingId, ...rattachement, cleFichier: cle, typeMime: format.mime, type, creeParId: u.id, creeLe: maintenant,
+                pressingId, ...rattachement, cleFichier: cle, typeMime, type, creeParId: u.id, creeLe: maintenant,
                 tailleOctets: fichier.size, legende: legende?.trim() || null,
             },
             select: exports.CHAMPS_PHOTO,
         });
+    }
+    async ecrireImage(prefixe, fichier) {
+        if (!fichier?.buffer?.length)
+            throw new common_1.BadRequestException('Aucune photo reçue');
+        const format = formatImage(fichier.buffer);
+        if (!format)
+            throw new common_1.BadRequestException('Format non accepté : envoyez une photo JPEG, PNG ou WebP.');
+        const cle = `${prefixe}/${(0, node_crypto_1.randomUUID)()}.${format.ext}`;
+        const chemin = this.chemin(cle);
+        await (0, promises_1.mkdir)(path.dirname(chemin), { recursive: true });
+        await (0, promises_1.writeFile)(chemin, fichier.buffer, { flag: 'wx' });
+        return { cle, mime: format.mime };
+    }
+    fluxImage(cle, nom) {
+        const chemin = this.chemin(cle);
+        if (!(0, node_fs_1.existsSync)(chemin))
+            throw new common_1.NotFoundException('Fichier de la photo introuvable sur le serveur');
+        const ext = path.extname(cle).slice(1);
+        const type = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[ext] ?? 'application/octet-stream';
+        return new common_1.StreamableFile((0, node_fs_1.createReadStream)(chemin), { type, disposition: `inline; filename="${nom}.${ext}"` });
+    }
+    async supprimerFichier(cle) {
+        await (0, promises_1.unlink)(this.chemin(cle)).catch(() => undefined);
     }
     chemin(cle) {
         const complet = path.resolve(this.dossier, cle);

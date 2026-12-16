@@ -118,6 +118,11 @@ __decorate([
     (0, class_validator_1.IsIn)(Object.values(constantes_1.MODE_CIRCUIT), { message: 'Circuit inconnu' }),
     __metadata("design:type", String)
 ], InfosPressingDto.prototype, "modeCircuit", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsIn)(Object.values(constantes_1.TYPE_IMPRIMANTE), { message: "Type d'imprimante inconnu" }),
+    __metadata("design:type", String)
+], InfosPressingDto.prototype, "typeImprimante", void 0);
 class CreerPressingDto extends InfosPressingDto {
 }
 exports.CreerPressingDto = CreerPressingDto;
@@ -247,6 +252,7 @@ let PressingsService = class PressingsService {
                     email: dto.email,
                     adresse: dto.adresse,
                     modeCircuit: dto.modeCircuit ?? constantes_1.MODE_CIRCUIT.SIMPLE,
+                    typeImprimante: dto.typeImprimante ?? constantes_1.TYPE_IMPRIMANTE.THERMIQUE,
                     finEssaiLe,
                 },
             });
@@ -288,7 +294,7 @@ let PressingsService = class PressingsService {
             action: 'CREATION_PRESSING',
             entite: 'Pressing',
             entiteId: String(resultat.pressing.id),
-            details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, formule: formule?.code, gerant: resultat.gerant.matricule, finEssaiLe: dto.finEssaiLe },
+            details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, imprimante: resultat.pressing.typeImprimante, formule: formule?.code, gerant: resultat.gerant.matricule, finEssaiLe: dto.finEssaiLe },
         });
         return resultat;
     }

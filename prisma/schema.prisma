@@ -57,6 +57,9 @@ model Pressing {
   retraitPartielAutorise Boolean   @default(true) @map("retrait_partiel_autorise")
   /// Circuit de traitement : SIMPLE (dépôt → retrait) | COMPLET (avec atelier)
   modeCircuit            String    @default("SIMPLE") @map("mode_circuit") @db.VarChar(10)
+  /// Imprimante des reçus : THERMIQUE (rouleau 80/58 mm) | A4 (demi-feuille A4 = A5 paysage).
+  /// Choisie par l'administrateur de la plateforme.
+  typeImprimante         String    @default("THERMIQUE") @map("type_imprimante") @db.VarChar(10)
   /// Fin de la période d'essai (null = pas en essai). Passée cette date,
   /// plus aucun utilisateur du pressing ne peut se connecter (données conservées).
   finEssaiLe             DateTime? @map("fin_essai_le") @db.DateTime2
@@ -148,6 +151,9 @@ model Agence {
   /// Horaires d'ouverture (texte libre)
   horaires   String?  @db.NVarChar(1000)
   actif      Boolean  @default(true)
+  /// Imprimante A4 : une demi-feuille (bas d'une feuille A4 déjà coupée) attend
+  /// le prochain reçu de cette agence.
+  demiFeuilleDisponible Boolean @default(false) @map("demi_feuille_disponible")
   creeLe     DateTime @default(dbgenerated("sysutcdatetime()")) @map("cree_le") @db.DateTime2
   modifieLe  DateTime @updatedAt @map("modifie_le") @db.DateTime2
 

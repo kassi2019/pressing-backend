@@ -6,7 +6,7 @@
  *   POST  /admin/pressings                    créer un pressing avec son circuit, sa
  *                                             1re agence, son gérant et (si les
  *                                             abonnements sont actifs) son abonnement
- *   PATCH /admin/pressings/:id                modifier les informations et le circuit
+ *   PATCH /admin/pressings/:id                modifier les informations, le circuit et l'imprimante
  *   POST  /admin/pressings/:id/suspendre      suspendre (motif obligatoire)
  *   POST  /admin/pressings/:id/reactiver      réactiver
  *   POST  /admin/pressings/:id/abonnements    nouvel abonnement (renouvellement)
@@ -39,7 +39,7 @@ import { IsDateString, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, M
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { PERMISSIONS } from '../common/permissions';
-import { MODE_CIRCUIT, STATUT_ABONNEMENT, STATUT_COMMANDE, STATUT_PRESSING } from '../common/constantes';
+import { MODE_CIRCUIT, STATUT_ABONNEMENT, TYPE_IMPRIMANTE, STATUT_COMMANDE, STATUT_PRESSING } from '../common/constantes';
 import { abonnementsActifs, conditionsFormule, debutDuMois } from '../common/abonnement';
 import { avecMessage } from '../common/reponse';
 import { prochainMatricule } from '../common/matricule';
@@ -70,6 +70,8 @@ class InfosPressingDto {
   @IsOptional() @IsString() @MaxLength(300) adresse?: string;
   /** Circuit de traitement : SIMPLE (dépôt → retrait) ou COMPLET (avec atelier). Choisi par l'administrateur. */
   @IsOptional() @IsIn(Object.values(MODE_CIRCUIT), { message: 'Circuit inconnu' }) modeCircuit?: string;
+  /** Imprimante des reçus : THERMIQUE ou A4. Choisie par l'administrateur. */
+  @IsOptional() @IsIn(Object.values(TYPE_IMPRIMANTE), { message: "Type d'imprimante inconnu" }) typeImprimante?: string;
 }
 
 export class CreerPressingDto extends InfosPressingDto {
@@ -162,6 +164,7 @@ export class PressingsService {
           email: dto.email,
           adresse: dto.adresse,
           modeCircuit: dto.modeCircuit ?? MODE_CIRCUIT.SIMPLE,
+          typeImprimante: dto.typeImprimante ?? TYPE_IMPRIMANTE.THERMIQUE,
           finEssaiLe,
         },
       });
@@ -203,7 +206,7 @@ export class PressingsService {
       action: 'CREATION_PRESSING',
       entite: 'Pressing',
       entiteId: String(resultat.pressing.id),
-      details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, formule: formule?.code, gerant: resultat.gerant.matricule, finEssaiLe: dto.finEssaiLe },
+      details: { code: resultat.pressing.code, circuit: resultat.pressing.modeCircuit, imprimante: resultat.pressing.typeImprimante, formule: formule?.code, gerant: resultat.gerant.matricule, finEssaiLe: dto.finEssaiLe },
     });
     return resultat;
   }

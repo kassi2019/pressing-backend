@@ -47,6 +47,12 @@ export declare class PhotosService {
         type: string;
         legende: string;
     }>;
+    ecrireImage(prefixe: string, fichier: FichierRecu | undefined): Promise<{
+        cle: string;
+        mime: string;
+    }>;
+    fluxImage(cle: string, nom: string): StreamableFile;
+    supprimerFichier(cle: string): Promise<void>;
     private chemin;
     lire(u: UtilisateurConnecte, id: number): Promise<StreamableFile>;
     ajouterAuVetement(u: UtilisateurConnecte, vetementId: number, fichier: FichierRecu | undefined, dto: AjouterPhotoDto): Promise<{

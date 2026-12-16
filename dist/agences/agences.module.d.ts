@@ -27,6 +27,7 @@ export declare class AgencesService {
         modifieLe: Date;
         actif: boolean;
         horaires: string | null;
+        demiFeuilleDisponible: boolean;
     }[]>;
     creer(u: UtilisateurConnecte, dto: CreerAgenceDto): Promise<{
         pressingId: number;
@@ -39,6 +40,7 @@ export declare class AgencesService {
         modifieLe: Date;
         actif: boolean;
         horaires: string | null;
+        demiFeuilleDisponible: boolean;
     }>;
     modifier(u: UtilisateurConnecte, id: number, dto: ModifierAgenceDto): Promise<{
         pressingId: number;
@@ -51,6 +53,7 @@ export declare class AgencesService {
         modifieLe: Date;
         actif: boolean;
         horaires: string | null;
+        demiFeuilleDisponible: boolean;
     }>;
 }
 export declare class AgencesController {
@@ -67,6 +70,7 @@ export declare class AgencesController {
         modifieLe: Date;
         actif: boolean;
         horaires: string | null;
+        demiFeuilleDisponible: boolean;
     }[]>;
     creer(dto: CreerAgenceDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<{
         pressingId: number;
@@ -79,6 +83,7 @@ export declare class AgencesController {
         modifieLe: Date;
         actif: boolean;
         horaires: string | null;
+        demiFeuilleDisponible: boolean;
     }>>;
     modifier(id: number, dto: ModifierAgenceDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<{
         pressingId: number;
@@ -91,6 +96,7 @@ export declare class AgencesController {
         modifieLe: Date;
         actif: boolean;
         horaires: string | null;
+        demiFeuilleDisponible: boolean;
     }>>;
 }
 export declare class AgencesModule {

@@ -31,6 +31,7 @@ const retraits_module_1 = require("./retraits/retraits.module");
 const photos_module_1 = require("./photos/photos.module");
 const reclamations_module_1 = require("./reclamations/reclamations.module");
 const rapports_module_1 = require("./rapports/rapports.module");
+const profil_module_1 = require("./profil/profil.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -57,6 +58,7 @@ exports.AppModule = AppModule = __decorate([
             photos_module_1.PhotosModule,
             reclamations_module_1.ReclamationsModule,
             rapports_module_1.RapportsModule,
+            profil_module_1.ProfilModule,
         ],
         providers: [
             { provide: core_1.APP_GUARD, useClass: gardes_1.JwtAuthGuard },

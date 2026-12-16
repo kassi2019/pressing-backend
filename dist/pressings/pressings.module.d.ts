@@ -21,6 +21,7 @@ declare class InfosPressingDto {
     email?: string;
     adresse?: string;
     modeCircuit?: string;
+    typeImprimante?: string;
 }
 export declare class CreerPressingDto extends InfosPressingDto {
     code: string;
@@ -90,6 +91,7 @@ export declare class PressingsService {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -115,6 +117,7 @@ export declare class PressingsService {
             delaiExpressHeures: number;
             retraitPartielAutorise: boolean;
             modeCircuit: string;
+            typeImprimante: string;
             finEssaiLe: Date | null;
             enteteTicket: string | null;
             piedTicket: string | null;
@@ -133,6 +136,7 @@ export declare class PressingsService {
             modifieLe: Date;
             actif: boolean;
             horaires: string | null;
+            demiFeuilleDisponible: boolean;
         };
         gerant: {
             id: number;
@@ -156,6 +160,7 @@ export declare class PressingsService {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -180,6 +185,7 @@ export declare class PressingsService {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -204,6 +210,7 @@ export declare class PressingsService {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -228,6 +235,7 @@ export declare class PressingsService {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -303,6 +311,7 @@ export declare class PressingsController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -328,6 +337,7 @@ export declare class PressingsController {
             delaiExpressHeures: number;
             retraitPartielAutorise: boolean;
             modeCircuit: string;
+            typeImprimante: string;
             finEssaiLe: Date | null;
             enteteTicket: string | null;
             piedTicket: string | null;
@@ -346,6 +356,7 @@ export declare class PressingsController {
             modifieLe: Date;
             actif: boolean;
             horaires: string | null;
+            demiFeuilleDisponible: boolean;
         };
         gerant: {
             id: number;
@@ -369,6 +380,7 @@ export declare class PressingsController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -393,6 +405,7 @@ export declare class PressingsController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -417,6 +430,7 @@ export declare class PressingsController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -441,6 +455,7 @@ export declare class PressingsController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;
@@ -465,6 +480,7 @@ export declare class PressingsController {
         delaiExpressHeures: number;
         retraitPartielAutorise: boolean;
         modeCircuit: string;
+        typeImprimante: string;
         finEssaiLe: Date | null;
         enteteTicket: string | null;
         piedTicket: string | null;

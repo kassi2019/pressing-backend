@@ -76,6 +76,12 @@ let ImpressionsService = class ImpressionsService {
             throw new common_1.ForbiddenException('Seule la personne qui a lancé l’impression peut la confirmer');
         if (impression.statut !== 'EN_ATTENTE')
             throw new common_1.BadRequestException('Cette impression est déjà confirmée');
+        if (dto.statut === 'IMPRIME' && dto.demiFeuilleRestante !== undefined && impression.commandeId) {
+            const commande = await this.prisma.commande.findFirst({ where: { id: impression.commandeId, pressingId }, select: { agenceId: true } });
+            if (commande) {
+                await this.prisma.agence.update({ where: { id: commande.agenceId }, data: { demiFeuilleDisponible: dto.demiFeuilleRestante } });
+            }
+        }
         return this.prisma.impression.update({
             where: { id },
             data: {
