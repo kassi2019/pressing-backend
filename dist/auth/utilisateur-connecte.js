@@ -6,6 +6,7 @@ exports.verifierAccesAgence = verifierAccesAgence;
 const common_1 = require("@nestjs/common");
 const permissions_1 = require("../common/permissions");
 const abonnement_1 = require("../common/abonnement");
+const menus_1 = require("../common/menus");
 async function chargerUtilisateurConnecte(prisma, utilisateurId) {
     const u = await prisma.utilisateur.findUnique({
         where: { id: utilisateurId },
@@ -15,6 +16,7 @@ async function chargerUtilisateurConnecte(prisma, utilisateurId) {
                 include: { role: { include: { rolesPermissions: { include: { permission: true } } } } },
             },
             utilisateursAgences: { include: { agence: { select: { id: true, code: true, nom: true, actif: true } } } },
+            utilisateursMenus: { select: { menuCode: true } },
         },
     });
     if (!u)
@@ -25,6 +27,9 @@ async function chargerUtilisateurConnecte(prisma, utilisateurId) {
         for (const rp of role.rolesPermissions)
             permissions.add(rp.permission.code);
     }
+    const menus = u.utilisateursMenus.length ? u.utilisateursMenus.map((m) => m.menuCode) : null;
+    if (menus)
+        (0, menus_1.permissionsDesMenus)(menus).forEach((p) => permissions.add(p));
     if (u.estAdminPlateforme)
         permissions_1.PERMISSIONS_ADMIN_PLATEFORME.forEach((p) => permissions.add(p));
     let agences = [];
@@ -57,6 +62,9 @@ async function chargerUtilisateurConnecte(prisma, utilisateurId) {
         pressing: u.pressing,
         roles: roles.map((r) => ({ code: r.code, libelle: r.libelle })),
         permissions: [...permissions].sort(),
+        menus,
+        aPhoto: !!u.photoCle,
+        photoVersion: u.photoCle ? u.modifieLe.getTime() : null,
         agences,
         agenceIds: agences.map((a) => a.id),
         abonnementsActifs: (0, abonnement_1.abonnementsActifs)(),

@@ -24,6 +24,9 @@ export interface UtilisateurConnecte {
         libelle: string;
     }[];
     permissions: string[];
+    menus: string[] | null;
+    aPhoto: boolean;
+    photoVersion: number | null;
     agences: {
         id: number;
         code: string;
