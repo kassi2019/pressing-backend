@@ -4,8 +4,11 @@
  * =============================================================================
  *   GET   /admin/formules        liste, avec le nombre de pressings abonnés
  *   POST  /admin/formules        créer une formule
- *   PATCH /admin/formules/:id    modifier le prix, les limites ; désactiver
+ *   PATCH /admin/formules/:id    modifier les prix, les fonctionnalités, les limites ; désactiver
  *
+ * Offre commerciale : frais d'acquisition (payés une fois), prix d'une période
+ * d'abonnement et sa durée en mois (2 = bimestriel), fonctionnalités incluses
+ * (common/fonctionnalites.ts).
  * Limites : nombre d'agences actives, d'utilisateurs actifs, de commandes par
  * mois ; null = illimité. Modifier une formule ne touche PAS les abonnements
  * en cours (leurs conditions ont été copiées à la souscription) : la nouvelle
@@ -17,12 +20,13 @@
 import { Body, Controller, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
 import { OmitType, PartialType } from '@nestjs/mapped-types';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { PERMISSIONS } from '../common/permissions';
 import { STATUT_ABONNEMENT } from '../common/constantes';
 import { avecMessage } from '../common/reponse';
+import { avecFonctionnalites, CODES_FONCTIONNALITES, ecrireFonctionnalites } from '../common/fonctionnalites';
 import { Permissions, UneDesPermissions, UtilisateurCourant } from '../auth/decorateurs';
 import { UtilisateurConnecte } from '../auth/utilisateur-connecte';
 
@@ -35,8 +39,21 @@ export class CreerFormuleDto {
 
   @IsString() @IsNotEmpty({ message: 'Le libellé est obligatoire' }) @MaxLength(120) libelle!: string;
 
+  /** Frais initiaux, payés une fois à la 1re souscription */
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }, { message: "Frais d'acquisition invalides" }) @Min(0) @Max(100_000_000)
+  fraisAcquisition!: number;
+
+  /** Prix d'une période d'abonnement (dureeMois) */
   @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Prix invalide' }) @Min(0) @Max(100_000_000)
-  prixMensuel!: number;
+  prixAbonnement!: number;
+
+  @IsInt({ message: "La durée de l'abonnement doit être un nombre entier de mois" })
+  @Min(1, { message: 'Durée : 1 à 24 mois' }) @Max(24, { message: 'Durée : 1 à 24 mois' })
+  dureeMois!: number;
+
+  /** Fonctionnalités optionnelles incluses (codes de common/fonctionnalites.ts) */
+  @IsArray() @IsIn(CODES_FONCTIONNALITES, { each: true, message: 'Fonctionnalité inconnue' })
+  fonctionnalites!: string[];
 
   /** null = illimité */
   @ValidateIf((_o, v) => v !== null) @IsInt(LIMITE_MESSAGE) @Min(1, LIMITE_MESSAGE) maxAgences!: number | null;
@@ -59,7 +76,7 @@ export class FormulesService {
   async lister() {
     const maintenant = new Date();
     const [formules, abonnes] = await Promise.all([
-      this.prisma.formuleAbonnement.findMany({ orderBy: [{ actif: 'desc' }, { prixMensuel: 'asc' }] }),
+      this.prisma.formuleAbonnement.findMany({ orderBy: [{ actif: 'desc' }, { prixAbonnement: 'asc' }, { fraisAcquisition: 'asc' }] }),
       // Pressings dont l'abonnement en cours utilise chaque formule
       this.prisma.abonnement.groupBy({
         by: ['formuleId'],
@@ -72,15 +89,15 @@ export class FormulesService {
       }),
     ]);
     const parFormule = new Map(abonnes.map((a) => [a.formuleId, a._count]));
-    return formules.map((f) => ({ ...f, nbAbonnes: parFormule.get(f.id) ?? 0 }));
+    return formules.map((f) => ({ ...avecFonctionnalites(f), nbAbonnes: parFormule.get(f.id) ?? 0 }));
   }
 
   async creer(admin: UtilisateurConnecte, dto: CreerFormuleDto) {
     const formule = await this.prisma.formuleAbonnement.create({
-      data: { ...dto, code: dto.code.toUpperCase(), libelle: dto.libelle.trim() },
+      data: { ...dto, code: dto.code.toUpperCase(), libelle: dto.libelle.trim(), fonctionnalites: ecrireFonctionnalites(dto.fonctionnalites) },
     });
     await this.audit.enregistrer({ utilisateurId: admin.id, action: 'CREATION', entite: 'FormuleAbonnement', entiteId: formule.id, details: dto });
-    return formule;
+    return avecFonctionnalites(formule);
   }
 
   async modifier(admin: UtilisateurConnecte, id: number, dto: ModifierFormuleDto) {
@@ -88,17 +105,24 @@ export class FormulesService {
     if (!avant) throw new NotFoundException('Formule introuvable');
     const formule = await this.prisma.formuleAbonnement.update({
       where: { id },
-      data: { ...dto, libelle: dto.libelle?.trim() },
+      data: {
+        ...dto,
+        libelle: dto.libelle?.trim(),
+        fonctionnalites: dto.fonctionnalites ? ecrireFonctionnalites(dto.fonctionnalites) : undefined,
+      },
     });
     // Le journal garde l'ancienne et la nouvelle version
     await this.audit.enregistrer({
       utilisateurId: admin.id, action: 'MODIFICATION', entite: 'FormuleAbonnement', entiteId: id,
       details: {
-        avant: { prixMensuel: Number(avant.prixMensuel), maxAgences: avant.maxAgences, maxUtilisateurs: avant.maxUtilisateurs, maxCommandesParMois: avant.maxCommandesParMois, actif: avant.actif },
+        avant: {
+          fraisAcquisition: Number(avant.fraisAcquisition), prixAbonnement: Number(avant.prixAbonnement), dureeMois: avant.dureeMois,
+          fonctionnalites: avant.fonctionnalites, maxAgences: avant.maxAgences, maxUtilisateurs: avant.maxUtilisateurs, maxCommandesParMois: avant.maxCommandesParMois, actif: avant.actif,
+        },
         apres: dto,
       },
     });
-    return formule;
+    return avecFonctionnalites(formule);
   }
 }
 

@@ -11,14 +11,16 @@
  *     C'est la SEULE source du pressing pour filtrer les données ;
  *   - agenceIds  : les agences auxquelles il a accès ;
  *   - permissions: la liste des permissions de ses rôles (+ celles des menus
- *                  qui lui sont affectés, voir common/menus.ts) ;
+ *                  qui lui sont affectés, voir common/menus.ts), moins celles
+ *                  des fonctionnalités hors forfait (common/fonctionnalites.ts) ;
  *   - menus      : menus affectés (null = menus selon ses rôles).
  * =============================================================================
  */
 import { ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PERMISSIONS_ADMIN_PLATEFORME, ROLE_TOUTES_AGENCES } from '../common/permissions';
-import { abonnementsActifs } from '../common/abonnement';
+import { abonnementEnCours, abonnementsActifs } from '../common/abonnement';
+import { lireFonctionnalites, permissionsHorsForfait } from '../common/fonctionnalites';
 import { permissionsDesMenus } from '../common/menus';
 
 export interface UtilisateurConnecte {
@@ -57,6 +59,12 @@ export interface UtilisateurConnecte {
   agenceIds: number[];
   /** Gestion des abonnements activée sur la plateforme (sinon : écrans masqués) */
   abonnementsActifs: boolean;
+  /**
+   * Fonctionnalités optionnelles incluses dans le forfait en cours
+   * (common/fonctionnalites.ts) ; null = pas de restriction (abonnements en
+   * veille, administrateur de la plateforme ou aucun abonnement en cours).
+   */
+  fonctionnalites: string[] | null;
 }
 
 /** Relit en base l'utilisateur, ses rôles, permissions et agences. */
@@ -85,6 +93,17 @@ export async function chargerUtilisateurConnecte(
   const menus = u.utilisateursMenus.length ? u.utilisateursMenus.map((m) => m.menuCode) : null;
   if (menus) permissionsDesMenus(menus).forEach((p) => permissions.add(p));
   if (u.estAdminPlateforme) PERMISSIONS_ADMIN_PLATEFORME.forEach((p) => permissions.add(p));
+
+  // Forfait : les permissions des fonctionnalités non incluses sont retirées,
+  // même si un rôle ou un menu affecté les donne (common/fonctionnalites.ts)
+  let fonctionnalites: string[] | null = null;
+  if (u.pressingId && abonnementsActifs()) {
+    const abonnement = await abonnementEnCours(prisma, u.pressingId);
+    if (abonnement) {
+      fonctionnalites = lireFonctionnalites(abonnement.fonctionnalites);
+      permissionsHorsForfait(fonctionnalites).forEach((p) => permissions.delete(p));
+    }
+  }
 
   // Agences : toutes celles du pressing pour un gérant, sinon celles affectées
   let agences: { id: number; code: string; nom: string }[] = [];
@@ -123,6 +142,7 @@ export async function chargerUtilisateurConnecte(
     agences,
     agenceIds: agences.map((a) => a.id),
     abonnementsActifs: abonnementsActifs(),
+    fonctionnalites,
   };
 }
 

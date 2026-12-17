@@ -96,7 +96,14 @@ model FormuleAbonnement {
   id                  Int      @id @default(autoincrement()) @map("formule_id")
   code                String   @unique @db.VarChar(30)
   libelle             String   @db.NVarChar(120)
-  prixMensuel         Decimal  @default(0) @map("prix_mensuel") @db.Decimal(18, 2)
+  /// Prix d'une période d'abonnement (voir dureeMois), ex. 25 000 F tous les 2 mois
+  prixAbonnement      Decimal  @default(0) @map("prix_abonnement") @db.Decimal(18, 2)
+  /// Durée d'une période d'abonnement, en mois (2 = bimestriel, offre commerciale)
+  dureeMois           Int      @default(2) @map("duree_mois")
+  /// Frais initiaux d'acquisition, payés une fois à la 1re souscription
+  fraisAcquisition    Decimal  @default(0) @map("frais_acquisition") @db.Decimal(18, 2)
+  /// Fonctionnalités incluses (codes séparés par des virgules, voir common/fonctionnalites.ts)
+  fonctionnalites     String   @default("") @db.VarChar(500)
   /// Limites (null = illimité)
   maxAgences          Int?     @map("max_agences")
   maxUtilisateurs     Int?     @map("max_utilisateurs")
@@ -123,7 +130,11 @@ model Abonnement {
 
   /// Conditions de la formule figées à la souscription : modifier une formule
   /// ne change pas les abonnements en cours (null = illimité)
-  prixMensuel         Decimal @default(0) @map("prix_mensuel") @db.Decimal(18, 2)
+  prixAbonnement      Decimal @default(0) @map("prix_abonnement") @db.Decimal(18, 2)
+  dureeMois           Int     @default(2) @map("duree_mois")
+  /// Frais d'acquisition facturés avec CET abonnement (0 pour un renouvellement)
+  fraisAcquisition    Decimal @default(0) @map("frais_acquisition") @db.Decimal(18, 2)
+  fonctionnalites     String  @default("") @db.VarChar(500)
   maxAgences          Int?    @map("max_agences")
   maxUtilisateurs     Int?    @map("max_utilisateurs")
   maxCommandesParMois Int?    @map("max_commandes_par_mois")

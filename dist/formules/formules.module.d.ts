@@ -4,7 +4,10 @@ import { UtilisateurConnecte } from '../auth/utilisateur-connecte';
 export declare class CreerFormuleDto {
     code: string;
     libelle: string;
-    prixMensuel: number;
+    fraisAcquisition: number;
+    prixAbonnement: number;
+    dureeMois: number;
+    fonctionnalites: string[];
     maxAgences: number | null;
     maxUtilisateurs: number | null;
     maxCommandesParMois: number | null;
@@ -23,33 +26,46 @@ export declare class FormulesService {
         id: number;
         code: string;
         actif: boolean;
-        prixMensuel: import("@prisma/client/runtime/library").Decimal;
+        prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+        dureeMois: number;
+        fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
         maxAgences: number | null;
         maxUtilisateurs: number | null;
         maxCommandesParMois: number | null;
         libelle: string;
+        fonctionnalites: string[];
     }[]>;
-    creer(admin: UtilisateurConnecte, dto: CreerFormuleDto): Promise<{
+    creer(admin: UtilisateurConnecte, dto: CreerFormuleDto): Promise<Omit<{
         creeLe: Date;
         id: number;
         code: string;
         actif: boolean;
-        prixMensuel: import("@prisma/client/runtime/library").Decimal;
+        prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+        dureeMois: number;
+        fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+        fonctionnalites: string;
         maxAgences: number | null;
         maxUtilisateurs: number | null;
         maxCommandesParMois: number | null;
         libelle: string;
+    }, "fonctionnalites"> & {
+        fonctionnalites: string[];
     }>;
-    modifier(admin: UtilisateurConnecte, id: number, dto: ModifierFormuleDto): Promise<{
+    modifier(admin: UtilisateurConnecte, id: number, dto: ModifierFormuleDto): Promise<Omit<{
         creeLe: Date;
         id: number;
         code: string;
         actif: boolean;
-        prixMensuel: import("@prisma/client/runtime/library").Decimal;
+        prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+        dureeMois: number;
+        fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+        fonctionnalites: string;
         maxAgences: number | null;
         maxUtilisateurs: number | null;
         maxCommandesParMois: number | null;
         libelle: string;
+    }, "fonctionnalites"> & {
+        fonctionnalites: string[];
     }>;
 }
 export declare class FormulesController {
@@ -61,33 +77,46 @@ export declare class FormulesController {
         id: number;
         code: string;
         actif: boolean;
-        prixMensuel: import("@prisma/client/runtime/library").Decimal;
+        prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+        dureeMois: number;
+        fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
         maxAgences: number | null;
         maxUtilisateurs: number | null;
         maxCommandesParMois: number | null;
         libelle: string;
+        fonctionnalites: string[];
     }[]>;
-    creer(dto: CreerFormuleDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<{
+    creer(dto: CreerFormuleDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<Omit<{
         creeLe: Date;
         id: number;
         code: string;
         actif: boolean;
-        prixMensuel: import("@prisma/client/runtime/library").Decimal;
+        prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+        dureeMois: number;
+        fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+        fonctionnalites: string;
         maxAgences: number | null;
         maxUtilisateurs: number | null;
         maxCommandesParMois: number | null;
         libelle: string;
+    }, "fonctionnalites"> & {
+        fonctionnalites: string[];
     }>>;
-    modifier(id: number, dto: ModifierFormuleDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<{
+    modifier(id: number, dto: ModifierFormuleDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<Omit<{
         creeLe: Date;
         id: number;
         code: string;
         actif: boolean;
-        prixMensuel: import("@prisma/client/runtime/library").Decimal;
+        prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+        dureeMois: number;
+        fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+        fonctionnalites: string;
         maxAgences: number | null;
         maxUtilisateurs: number | null;
         maxCommandesParMois: number | null;
         libelle: string;
+    }, "fonctionnalites"> & {
+        fonctionnalites: string[];
     }>>;
 }
 export declare class FormulesModule {

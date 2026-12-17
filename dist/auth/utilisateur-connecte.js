@@ -6,6 +6,7 @@ exports.verifierAccesAgence = verifierAccesAgence;
 const common_1 = require("@nestjs/common");
 const permissions_1 = require("../common/permissions");
 const abonnement_1 = require("../common/abonnement");
+const fonctionnalites_1 = require("../common/fonctionnalites");
 const menus_1 = require("../common/menus");
 async function chargerUtilisateurConnecte(prisma, utilisateurId) {
     const u = await prisma.utilisateur.findUnique({
@@ -32,6 +33,14 @@ async function chargerUtilisateurConnecte(prisma, utilisateurId) {
         (0, menus_1.permissionsDesMenus)(menus).forEach((p) => permissions.add(p));
     if (u.estAdminPlateforme)
         permissions_1.PERMISSIONS_ADMIN_PLATEFORME.forEach((p) => permissions.add(p));
+    let fonctionnalites = null;
+    if (u.pressingId && (0, abonnement_1.abonnementsActifs)()) {
+        const abonnement = await (0, abonnement_1.abonnementEnCours)(prisma, u.pressingId);
+        if (abonnement) {
+            fonctionnalites = (0, fonctionnalites_1.lireFonctionnalites)(abonnement.fonctionnalites);
+            (0, fonctionnalites_1.permissionsHorsForfait)(fonctionnalites).forEach((p) => permissions.delete(p));
+        }
+    }
     let agences = [];
     if (u.pressingId) {
         if (roles.some((r) => r.code === permissions_1.ROLE_TOUTES_AGENCES)) {
@@ -68,6 +77,7 @@ async function chargerUtilisateurConnecte(prisma, utilisateurId) {
         agences,
         agenceIds: agences.map((a) => a.id),
         abonnementsActifs: (0, abonnement_1.abonnementsActifs)(),
+        fonctionnalites,
     };
 }
 function exigerPressing(utilisateur) {

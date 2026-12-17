@@ -23,9 +23,11 @@ const permissions_1 = require("../common/permissions");
 const constantes_1 = require("../common/constantes");
 const abonnement_1 = require("../common/abonnement");
 const reponse_1 = require("../common/reponse");
+const fonctionnalites_1 = require("../common/fonctionnalites");
 const matricule_1 = require("../common/matricule");
 const auth_dto_1 = require("../auth/auth.dto");
 const decorateurs_1 = require("../auth/decorateurs");
+const FRAIS_MESSAGE = { message: "Frais d'acquisition invalides" };
 class AgenceInitialeDto {
 }
 __decorate([
@@ -149,6 +151,13 @@ __decorate([
 ], CreerPressingDto.prototype, "finAbonnementLe", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsNumber)({ maxDecimalPlaces: 2 }, FRAIS_MESSAGE),
+    (0, class_validator_1.Min)(0, FRAIS_MESSAGE),
+    (0, class_validator_1.Max)(100_000_000),
+    __metadata("design:type", Number)
+], CreerPressingDto.prototype, "fraisAcquisition", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsDateString)({}, { message: "Date de fin d'essai invalide" }),
     __metadata("design:type", String)
 ], CreerPressingDto.prototype, "finEssaiLe", void 0);
@@ -185,6 +194,13 @@ __decorate([
     (0, class_validator_1.IsInt)({ message: 'Formule invalide' }),
     __metadata("design:type", Number)
 ], NouvelAbonnementDto.prototype, "formuleId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsNumber)({ maxDecimalPlaces: 2 }, FRAIS_MESSAGE),
+    (0, class_validator_1.Min)(0, FRAIS_MESSAGE),
+    (0, class_validator_1.Max)(100_000_000),
+    __metadata("design:type", Number)
+], NouvelAbonnementDto.prototype, "fraisAcquisition", void 0);
 __decorate([
     (0, class_validator_1.IsDateString)(),
     __metadata("design:type", String)
@@ -226,7 +242,12 @@ let PressingsService = class PressingsService {
                 abonnement.statut === constantes_1.STATUT_ABONNEMENT.ACTIF &&
                 abonnement.debutLe <= maintenant &&
                 (!abonnement.finLe || abonnement.finLe >= maintenant);
-            return { ...p, nombres: { ..._count, commandesDuMois: parPressing.get(p.id) ?? 0 }, abonnement, abonnementValide };
+            return {
+                ...p,
+                nombres: { ..._count, commandesDuMois: parPressing.get(p.id) ?? 0 },
+                abonnement: abonnement && (0, fonctionnalites_1.avecFonctionnalites)(abonnement),
+                abonnementValide,
+            };
         });
     }
     async creer(admin, dto) {
@@ -282,6 +303,7 @@ let PressingsService = class PressingsService {
                         pressingId: pressing.id,
                         formuleId: formule.id,
                         ...(0, abonnement_1.conditionsFormule)(formule),
+                        fraisAcquisition: dto.fraisAcquisition ?? formule.fraisAcquisition,
                         debutLe: new Date(),
                         finLe: dto.finAbonnementLe ? new Date(dto.finAbonnementLe) : null,
                     },
@@ -353,6 +375,7 @@ let PressingsService = class PressingsService {
     async ajouterAbonnement(admin, id, dto) {
         await this.trouver(id);
         const formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
+        const dejaAbonne = (await this.prisma.abonnement.count({ where: { pressingId: id } })) > 0;
         if (!formule)
             throw new common_1.BadRequestException("Formule d'abonnement invalide ou désactivée");
         const debutLe = new Date(dto.debutLe);
@@ -365,12 +388,16 @@ let PressingsService = class PressingsService {
                 data: { statut: constantes_1.STATUT_ABONNEMENT.EXPIRE },
             });
             return tx.abonnement.create({
-                data: { pressingId: id, formuleId: formule.id, ...(0, abonnement_1.conditionsFormule)(formule), debutLe, finLe, notes: dto.notes },
+                data: {
+                    pressingId: id, formuleId: formule.id, ...(0, abonnement_1.conditionsFormule)(formule),
+                    fraisAcquisition: dto.fraisAcquisition ?? (dejaAbonne ? 0 : formule.fraisAcquisition),
+                    debutLe, finLe, notes: dto.notes,
+                },
                 include: { formule: { select: { code: true, libelle: true } } },
             });
         });
         await this.audit.enregistrer({ pressingId: id, utilisateurId: admin.id, action: 'NOUVEL_ABONNEMENT', entite: 'Abonnement', entiteId: String(abonnement.id), details: dto });
-        return abonnement;
+        return (0, fonctionnalites_1.avecFonctionnalites)(abonnement);
     }
     async trouver(id) {
         const pressing = await this.prisma.pressing.findUnique({ where: { id } });

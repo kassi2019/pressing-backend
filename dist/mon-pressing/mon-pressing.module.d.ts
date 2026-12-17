@@ -22,6 +22,9 @@ export declare class MonPressingController {
         formule: {
             code: string;
             libelle: string;
+            prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+            dureeMois: number;
+            fonctionnalites: string[];
             maxAgences: number;
             maxUtilisateurs: number;
             maxCommandesParMois: number;
@@ -39,7 +42,10 @@ export declare class MonPressingController {
             debutLe: Date;
             finLe: Date | null;
             notes: string | null;
-            prixMensuel: import("@prisma/client/runtime/library").Decimal;
+            prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+            dureeMois: number;
+            fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+            fonctionnalites: string;
             maxAgences: number | null;
             maxUtilisateurs: number | null;
             maxCommandesParMois: number | null;

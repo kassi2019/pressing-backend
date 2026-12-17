@@ -35,6 +35,7 @@ export interface UtilisateurConnecte {
     }[];
     agenceIds: number[];
     abonnementsActifs: boolean;
+    fonctionnalites: string[] | null;
 }
 export declare function chargerUtilisateurConnecte(prisma: PrismaService, utilisateurId: number): Promise<UtilisateurConnecte | null>;
 export declare function exigerPressing(utilisateur: UtilisateurConnecte): number;

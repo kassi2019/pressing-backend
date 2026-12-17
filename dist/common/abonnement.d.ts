@@ -2,12 +2,16 @@ import { Prisma } from '@prisma/client';
 type Client = Prisma.TransactionClient;
 export declare const abonnementsActifs: () => boolean;
 export declare function conditionsFormule(formule: {
-    prixMensuel: Prisma.Decimal | number;
+    prixAbonnement: Prisma.Decimal | number;
+    dureeMois: number;
+    fonctionnalites: string;
     maxAgences: number | null;
     maxUtilisateurs: number | null;
     maxCommandesParMois: number | null;
 }): {
-    prixMensuel: number | Prisma.Decimal;
+    prixAbonnement: number | Prisma.Decimal;
+    dureeMois: number;
+    fonctionnalites: string;
     maxAgences: number;
     maxUtilisateurs: number;
     maxCommandesParMois: number;
@@ -26,7 +30,10 @@ export declare function abonnementEnCours(prisma: Client, pressingId: number): P
     debutLe: Date;
     finLe: Date | null;
     notes: string | null;
-    prixMensuel: Prisma.Decimal;
+    prixAbonnement: Prisma.Decimal;
+    dureeMois: number;
+    fraisAcquisition: Prisma.Decimal;
+    fonctionnalites: string;
     maxAgences: number | null;
     maxUtilisateurs: number | null;
     maxCommandesParMois: number | null;

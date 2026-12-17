@@ -2,9 +2,11 @@
  * =============================================================================
  * LIMITES D'ABONNEMENT (cahier §5.10)
  * =============================================================================
- * Une formule peut limiter le nombre d'agences actives, d'utilisateurs actifs
- * et de commandes par mois (null = illimité). Ces fonctions sont appelées
- * avant chaque création.
+ * Une formule fixe les frais d'acquisition, le prix d'une période
+ * d'abonnement (dureeMois, 2 mois dans l'offre commerciale), les
+ * fonctionnalités incluses (common/fonctionnalites.ts) et peut limiter le
+ * nombre d'agences actives, d'utilisateurs actifs et de commandes par mois
+ * (null = illimité). Les fonctions de limite sont appelées avant chaque création.
  *
  * Les limites viennent de l'ABONNEMENT, pas de la formule : à la souscription,
  * le prix et les limites de la formule sont copiés dans l'abonnement
@@ -26,15 +28,23 @@ type Client = Prisma.TransactionClient;
 /** Gestion des abonnements activée ? (ABONNEMENTS_ACTIFS=true dans le .env) */
 export const abonnementsActifs = () => process.env.ABONNEMENTS_ACTIFS === 'true';
 
-/** Conditions à copier dans un nouvel abonnement. */
+/**
+ * Conditions à copier dans un nouvel abonnement : prix et durée d'une période,
+ * fonctionnalités incluses, limites. Les frais d'acquisition sont fixés à part
+ * (payés une seule fois, à la 1re souscription).
+ */
 export function conditionsFormule(formule: {
-  prixMensuel: Prisma.Decimal | number;
+  prixAbonnement: Prisma.Decimal | number;
+  dureeMois: number;
+  fonctionnalites: string;
   maxAgences: number | null;
   maxUtilisateurs: number | null;
   maxCommandesParMois: number | null;
 }) {
   return {
-    prixMensuel: formule.prixMensuel,
+    prixAbonnement: formule.prixAbonnement,
+    dureeMois: formule.dureeMois,
+    fonctionnalites: formule.fonctionnalites,
     maxAgences: formule.maxAgences,
     maxUtilisateurs: formule.maxUtilisateurs,
     maxCommandesParMois: formule.maxCommandesParMois,

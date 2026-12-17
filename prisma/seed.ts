@@ -50,10 +50,15 @@ async function permissionsEtRoles() {
 }
 
 async function formules() {
+  // Forfaits de l'offre commerciale (courrier pressing/Offre_commerciale_PRESSING_SMART_CI.docx) :
+  // frais d'acquisition + abonnement tous les 2 mois. Fonctionnalités : common/fonctionnalites.ts
+  const business = 'TABLEAU_DE_BORD,RAPPORTS,RECLAMATIONS';
   const liste = [
-    { code: 'ESSENTIEL', libelle: 'Essentiel', prixMensuel: 15000, maxAgences: 1, maxUtilisateurs: 5, maxCommandesParMois: 1500 },
-    { code: 'PRO', libelle: 'Pro', prixMensuel: 35000, maxAgences: 3, maxUtilisateurs: 20, maxCommandesParMois: null },
-    { code: 'ENTREPRISE', libelle: 'Entreprise', prixMensuel: 75000, maxAgences: null, maxUtilisateurs: null, maxCommandesParMois: null },
+    { code: 'STARTER', libelle: 'Starter', fraisAcquisition: 150000, prixAbonnement: 15000, dureeMois: 2, fonctionnalites: '', maxAgences: 1, maxUtilisateurs: null, maxCommandesParMois: null },
+    { code: 'BUSINESS', libelle: 'Business', fraisAcquisition: 200000, prixAbonnement: 25000, dureeMois: 2, fonctionnalites: business, maxAgences: 1, maxUtilisateurs: null, maxCommandesParMois: null },
+    { code: 'PREMIUM', libelle: 'Premium', fraisAcquisition: 300000, prixAbonnement: 40000, dureeMois: 2, fonctionnalites: `${business},LIVRAISONS`, maxAgences: null, maxUtilisateurs: null, maxCommandesParMois: null },
+    // Offre de lancement recommandée : 150 000 F puis 25 000 F tous les 2 mois
+    { code: 'LANCEMENT', libelle: 'Offre de lancement', fraisAcquisition: 150000, prixAbonnement: 25000, dureeMois: 2, fonctionnalites: business, maxAgences: 1, maxUtilisateurs: null, maxCommandesParMois: null },
   ];
   for (const f of liste) {
     // Créées si absentes ; jamais écrasées (l'administrateur les modifie depuis l'application)
@@ -81,7 +86,7 @@ async function pressingDemo() {
   if (await prisma.pressing.findUnique({ where: { code: 'PSC' } })) {
     return console.log('• Pressing de démonstration PSC déjà présent');
   }
-  const formule = await prisma.formuleAbonnement.findUniqueOrThrow({ where: { code: 'PRO' } });
+  const formule = await prisma.formuleAbonnement.findUniqueOrThrow({ where: { code: 'PREMIUM' } }); // plusieurs agences
   const roles = new Map((await prisma.role.findMany({ where: { pressingId: null } })).map((r) => [r.code, r.id]));
   const hash = await bcrypt.hash(MDP_DEMO, 10);
 
@@ -96,7 +101,7 @@ async function pressingDemo() {
         piedTicket: 'Conservez ce ticket pour le retrait. MERCI !',
       },
     });
-    await tx.abonnement.create({ data: { pressingId: p.id, formuleId: formule.id, ...conditionsFormule(formule), debutLe: new Date() } });
+    await tx.abonnement.create({ data: { pressingId: p.id, formuleId: formule.id, ...conditionsFormule(formule), fraisAcquisition: formule.fraisAcquisition, debutLe: new Date() } });
 
     const marcory = await tx.agence.create({
       data: { pressingId: p.id, code: 'MAR', nom: 'Marcory', adresse: 'Marcory Zone 4', telephone: '+225 07 00 00 00 01', horaires: 'Lun-Sam 7h30-19h30' },

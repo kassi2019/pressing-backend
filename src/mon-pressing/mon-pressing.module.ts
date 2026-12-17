@@ -3,6 +3,7 @@
  * INFORMATIONS DU PRESSING CONNECTÉ — /api/mon-pressing (écran E14)
  * =============================================================================
  *   GET   /mon-pressing   coordonnées, paramètres et abonnement en cours
+ *                         (forfait, prix par période, fonctionnalités incluses)
  *   PATCH /mon-pressing   modifier coordonnées, délais, ticket (en-tête, pied,
  *                         conditions générales), retrait partiel
  * Le statut, le code et le circuit de traitement (SIMPLE / COMPLET) du
@@ -17,6 +18,7 @@ import { PERMISSIONS } from '../common/permissions';
 import { avecMessage } from '../common/reponse';
 import { abonnementEnCours, abonnementsActifs, debutDuMois } from '../common/abonnement';
 import { STATUT_COMMANDE } from '../common/constantes';
+import { lireFonctionnalites } from '../common/fonctionnalites';
 import { Permissions, UtilisateurCourant } from '../auth/decorateurs';
 import { exigerPressing, UtilisateurConnecte } from '../auth/utilisateur-connecte';
 
@@ -62,6 +64,9 @@ export class MonPressingController {
       ? {
           code: enCours.formule.code,
           libelle: enCours.formule.libelle,
+          prixAbonnement: enCours.prixAbonnement,
+          dureeMois: enCours.dureeMois,
+          fonctionnalites: lireFonctionnalites(enCours.fonctionnalites),
           maxAgences: enCours.maxAgences,
           maxUtilisateurs: enCours.maxUtilisateurs,
           maxCommandesParMois: enCours.maxCommandesParMois,

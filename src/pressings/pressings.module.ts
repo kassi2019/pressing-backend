@@ -9,7 +9,11 @@
  *   PATCH /admin/pressings/:id                modifier les informations, le circuit et l'imprimante
  *   POST  /admin/pressings/:id/suspendre      suspendre (motif obligatoire)
  *   POST  /admin/pressings/:id/reactiver      réactiver
- *   POST  /admin/pressings/:id/abonnements    nouvel abonnement (renouvellement)
+ *   POST  /admin/pressings/:id/abonnements    nouvel abonnement (renouvellement, changement de forfait)
+ *
+ * Frais d'acquisition (offre commerciale) : facturés avec le 1er abonnement
+ * du pressing, 0 pour un renouvellement ; l'administrateur peut saisir un
+ * autre montant (offre de lancement, différence lors d'un changement de forfait).
  *   POST  /admin/pressings/:id/essai          prolonger la période d'essai (nouvelle date de fin)
  *   POST  /admin/pressings/:id/fin-essai      passer en client (fin de la période d'essai)
  *   (formules d'abonnement : voir formules/formules.module.ts)
@@ -35,17 +39,21 @@ import {
 import * as bcrypt from 'bcryptjs';
 import type { FormuleAbonnement } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsDateString, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { IsDateString, IsEmail, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { PERMISSIONS } from '../common/permissions';
 import { MODE_CIRCUIT, STATUT_ABONNEMENT, TYPE_IMPRIMANTE, STATUT_COMMANDE, STATUT_PRESSING } from '../common/constantes';
 import { abonnementsActifs, conditionsFormule, debutDuMois } from '../common/abonnement';
 import { avecMessage } from '../common/reponse';
+import { avecFonctionnalites } from '../common/fonctionnalites';
 import { prochainMatricule } from '../common/matricule';
 import { MESSAGE_MOT_DE_PASSE, REGLE_MOT_DE_PASSE } from '../auth/auth.dto';
 import { Permissions, UtilisateurCourant } from '../auth/decorateurs';
 import { UtilisateurConnecte } from '../auth/utilisateur-connecte';
+
+/** Frais d'acquisition saisis par l'administrateur (absent = règle par défaut). */
+const FRAIS_MESSAGE = { message: "Frais d'acquisition invalides" };
 
 class AgenceInitialeDto {
   @IsString() @Matches(/^[A-Za-z0-9]{2,10}$/, { message: "Code d'agence : 2 à 10 lettres ou chiffres" }) code!: string;
@@ -84,6 +92,8 @@ export class CreerPressingDto extends InfosPressingDto {
   /** Obligatoire seulement si les abonnements sont actifs */
   @IsOptional() @IsInt({ message: "Choisissez une formule d'abonnement" }) formuleId?: number;
   @IsOptional() @IsDateString() finAbonnementLe?: string;
+  /** Absent = frais d'acquisition de la formule */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }, FRAIS_MESSAGE) @Min(0, FRAIS_MESSAGE) @Max(100_000_000) fraisAcquisition?: number;
 
   /** Fin de la période d'essai (absent = pas d'essai). Voir common/essai.ts */
   @IsOptional() @IsDateString({}, { message: "Date de fin d'essai invalide" }) finEssaiLe?: string;
@@ -102,6 +112,7 @@ export class ProlongerEssaiDto {
 
 export class NouvelAbonnementDto {
   @IsInt({ message: 'Formule invalide' }) formuleId!: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }, FRAIS_MESSAGE) @Min(0, FRAIS_MESSAGE) @Max(100_000_000) fraisAcquisition?: number;
   @IsDateString() debutLe!: string;
   @IsOptional() @IsDateString() finLe?: string;
   @IsOptional() @IsString() @MaxLength(500) notes?: string;
@@ -137,7 +148,12 @@ export class PressingsService {
         abonnement.statut === STATUT_ABONNEMENT.ACTIF &&
         abonnement.debutLe <= maintenant &&
         (!abonnement.finLe || abonnement.finLe >= maintenant);
-      return { ...p, nombres: { ..._count, commandesDuMois: parPressing.get(p.id) ?? 0 }, abonnement, abonnementValide };
+      return {
+        ...p,
+        nombres: { ..._count, commandesDuMois: parPressing.get(p.id) ?? 0 },
+        abonnement: abonnement && avecFonctionnalites(abonnement),
+        abonnementValide,
+      };
     });
   }
 
@@ -193,6 +209,7 @@ export class PressingsService {
           pressingId: pressing.id,
           formuleId: formule.id,
           ...conditionsFormule(formule),
+          fraisAcquisition: dto.fraisAcquisition ?? formule.fraisAcquisition,
           debutLe: new Date(),
           finLe: dto.finAbonnementLe ? new Date(dto.finAbonnementLe) : null,
         },
@@ -269,6 +286,8 @@ export class PressingsService {
   async ajouterAbonnement(admin: UtilisateurConnecte, id: number, dto: NouvelAbonnementDto) {
     await this.trouver(id);
     const formule = await this.prisma.formuleAbonnement.findFirst({ where: { id: dto.formuleId, actif: true } });
+    // 1er abonnement : frais d'acquisition de la formule ; renouvellement : aucun
+    const dejaAbonne = (await this.prisma.abonnement.count({ where: { pressingId: id } })) > 0;
     if (!formule) throw new BadRequestException("Formule d'abonnement invalide ou désactivée");
     const debutLe = new Date(dto.debutLe);
     const finLe = dto.finLe ? new Date(dto.finLe) : null;
@@ -282,12 +301,16 @@ export class PressingsService {
       });
       return tx.abonnement.create({
         // Prix et limites de la formule copiés dans l'abonnement (voir common/abonnement.ts)
-        data: { pressingId: id, formuleId: formule.id, ...conditionsFormule(formule), debutLe, finLe, notes: dto.notes },
+        data: {
+          pressingId: id, formuleId: formule.id, ...conditionsFormule(formule),
+          fraisAcquisition: dto.fraisAcquisition ?? (dejaAbonne ? 0 : formule.fraisAcquisition),
+          debutLe, finLe, notes: dto.notes,
+        },
         include: { formule: { select: { code: true, libelle: true } } },
       });
     });
     await this.audit.enregistrer({ pressingId: id, utilisateurId: admin.id, action: 'NOUVEL_ABONNEMENT', entite: 'Abonnement', entiteId: String(abonnement.id), details: dto });
-    return abonnement;
+    return avecFonctionnalites(abonnement);
   }
 
   private async trouver(id: number) {

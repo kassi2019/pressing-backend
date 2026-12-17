@@ -13,7 +13,9 @@ const abonnementsActifs = () => process.env.ABONNEMENTS_ACTIFS === 'true';
 exports.abonnementsActifs = abonnementsActifs;
 function conditionsFormule(formule) {
     return {
-        prixMensuel: formule.prixMensuel,
+        prixAbonnement: formule.prixAbonnement,
+        dureeMois: formule.dureeMois,
+        fonctionnalites: formule.fonctionnalites,
         maxAgences: formule.maxAgences,
         maxUtilisateurs: formule.maxUtilisateurs,
         maxCommandesParMois: formule.maxCommandesParMois,

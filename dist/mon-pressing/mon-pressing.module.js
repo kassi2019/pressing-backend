@@ -21,6 +21,7 @@ const permissions_1 = require("../common/permissions");
 const reponse_1 = require("../common/reponse");
 const abonnement_1 = require("../common/abonnement");
 const constantes_1 = require("../common/constantes");
+const fonctionnalites_1 = require("../common/fonctionnalites");
 const decorateurs_1 = require("../auth/decorateurs");
 const utilisateur_connecte_1 = require("../auth/utilisateur-connecte");
 class ModifierMonPressingDto {
@@ -116,6 +117,9 @@ let MonPressingController = class MonPressingController {
             ? {
                 code: enCours.formule.code,
                 libelle: enCours.formule.libelle,
+                prixAbonnement: enCours.prixAbonnement,
+                dureeMois: enCours.dureeMois,
+                fonctionnalites: (0, fonctionnalites_1.lireFonctionnalites)(enCours.fonctionnalites),
                 maxAgences: enCours.maxAgences,
                 maxUtilisateurs: enCours.maxUtilisateurs,
                 maxCommandesParMois: enCours.maxCommandesParMois,

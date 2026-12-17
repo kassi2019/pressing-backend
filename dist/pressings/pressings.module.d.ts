@@ -28,6 +28,7 @@ export declare class CreerPressingDto extends InfosPressingDto {
     nom: string;
     formuleId?: number;
     finAbonnementLe?: string;
+    fraisAcquisition?: number;
     finEssaiLe?: string;
     agence: AgenceInitialeDto;
     gerant: GerantInitialDto;
@@ -40,6 +41,7 @@ export declare class ProlongerEssaiDto {
 }
 export declare class NouvelAbonnementDto {
     formuleId: number;
+    fraisAcquisition?: number;
     debutLe: string;
     finLe?: string;
     notes?: string;
@@ -55,7 +57,7 @@ export declare class PressingsService {
             utilisateurs: number;
             commandes: number;
         };
-        abonnement: {
+        abonnement: Omit<{
             formule: {
                 code: string;
                 libelle: string;
@@ -69,10 +71,15 @@ export declare class PressingsService {
             debutLe: Date;
             finLe: Date | null;
             notes: string | null;
-            prixMensuel: import("@prisma/client/runtime/library").Decimal;
+            prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+            dureeMois: number;
+            fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+            fonctionnalites: string;
             maxAgences: number | null;
             maxUtilisateurs: number | null;
             maxCommandesParMois: number | null;
+        }, "fonctionnalites"> & {
+            fonctionnalites: string[];
         };
         abonnementValide: boolean;
         creeLe: Date;
@@ -243,7 +250,7 @@ export declare class PressingsService {
         dernierMatricule: number;
         modifieLe: Date;
     }>;
-    ajouterAbonnement(admin: UtilisateurConnecte, id: number, dto: NouvelAbonnementDto): Promise<{
+    ajouterAbonnement(admin: UtilisateurConnecte, id: number, dto: NouvelAbonnementDto): Promise<Omit<{
         formule: {
             code: string;
             libelle: string;
@@ -257,10 +264,15 @@ export declare class PressingsService {
         debutLe: Date;
         finLe: Date | null;
         notes: string | null;
-        prixMensuel: import("@prisma/client/runtime/library").Decimal;
+        prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+        dureeMois: number;
+        fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+        fonctionnalites: string;
         maxAgences: number | null;
         maxUtilisateurs: number | null;
         maxCommandesParMois: number | null;
+    }, "fonctionnalites"> & {
+        fonctionnalites: string[];
     }>;
     private trouver;
 }
@@ -275,7 +287,7 @@ export declare class PressingsController {
             utilisateurs: number;
             commandes: number;
         };
-        abonnement: {
+        abonnement: Omit<{
             formule: {
                 code: string;
                 libelle: string;
@@ -289,10 +301,15 @@ export declare class PressingsController {
             debutLe: Date;
             finLe: Date | null;
             notes: string | null;
-            prixMensuel: import("@prisma/client/runtime/library").Decimal;
+            prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+            dureeMois: number;
+            fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+            fonctionnalites: string;
             maxAgences: number | null;
             maxUtilisateurs: number | null;
             maxCommandesParMois: number | null;
+        }, "fonctionnalites"> & {
+            fonctionnalites: string[];
         };
         abonnementValide: boolean;
         creeLe: Date;
@@ -488,7 +505,7 @@ export declare class PressingsController {
         dernierMatricule: number;
         modifieLe: Date;
     }>>;
-    abonnement(id: number, dto: NouvelAbonnementDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<{
+    abonnement(id: number, dto: NouvelAbonnementDto, u: UtilisateurConnecte): Promise<import("../common/reponse").ReponseAvecMessage<Omit<{
         formule: {
             code: string;
             libelle: string;
@@ -502,10 +519,15 @@ export declare class PressingsController {
         debutLe: Date;
         finLe: Date | null;
         notes: string | null;
-        prixMensuel: import("@prisma/client/runtime/library").Decimal;
+        prixAbonnement: import("@prisma/client/runtime/library").Decimal;
+        dureeMois: number;
+        fraisAcquisition: import("@prisma/client/runtime/library").Decimal;
+        fonctionnalites: string;
         maxAgences: number | null;
         maxUtilisateurs: number | null;
         maxCommandesParMois: number | null;
+    }, "fonctionnalites"> & {
+        fonctionnalites: string[];
     }>>;
 }
 export declare class PressingsModule {

@@ -22,6 +22,7 @@ const audit_service_1 = require("../audit/audit.service");
 const permissions_1 = require("../common/permissions");
 const constantes_1 = require("../common/constantes");
 const reponse_1 = require("../common/reponse");
+const fonctionnalites_1 = require("../common/fonctionnalites");
 const decorateurs_1 = require("../auth/decorateurs");
 const LIMITE_MESSAGE = { message: 'La limite doit être un nombre entier supérieur à 0 (laisser vide = illimité)' };
 class CreerFormuleDto {
@@ -40,11 +41,29 @@ __decorate([
 ], CreerFormuleDto.prototype, "libelle", void 0);
 __decorate([
     (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsNumber)({ maxDecimalPlaces: 2 }, { message: "Frais d'acquisition invalides" }),
+    (0, class_validator_1.Min)(0),
+    (0, class_validator_1.Max)(100_000_000),
+    __metadata("design:type", Number)
+], CreerFormuleDto.prototype, "fraisAcquisition", void 0);
+__decorate([
+    (0, class_transformer_1.Type)(() => Number),
     (0, class_validator_1.IsNumber)({ maxDecimalPlaces: 2 }, { message: 'Prix invalide' }),
     (0, class_validator_1.Min)(0),
     (0, class_validator_1.Max)(100_000_000),
     __metadata("design:type", Number)
-], CreerFormuleDto.prototype, "prixMensuel", void 0);
+], CreerFormuleDto.prototype, "prixAbonnement", void 0);
+__decorate([
+    (0, class_validator_1.IsInt)({ message: "La durée de l'abonnement doit être un nombre entier de mois" }),
+    (0, class_validator_1.Min)(1, { message: 'Durée : 1 à 24 mois' }),
+    (0, class_validator_1.Max)(24, { message: 'Durée : 1 à 24 mois' }),
+    __metadata("design:type", Number)
+], CreerFormuleDto.prototype, "dureeMois", void 0);
+__decorate([
+    (0, class_validator_1.IsArray)(),
+    (0, class_validator_1.IsIn)(fonctionnalites_1.CODES_FONCTIONNALITES, { each: true, message: 'Fonctionnalité inconnue' }),
+    __metadata("design:type", Array)
+], CreerFormuleDto.prototype, "fonctionnalites", void 0);
 __decorate([
     (0, class_validator_1.ValidateIf)((_o, v) => v !== null),
     (0, class_validator_1.IsInt)(LIMITE_MESSAGE),
@@ -79,7 +98,7 @@ let FormulesService = class FormulesService {
     async lister() {
         const maintenant = new Date();
         const [formules, abonnes] = await Promise.all([
-            this.prisma.formuleAbonnement.findMany({ orderBy: [{ actif: 'desc' }, { prixMensuel: 'asc' }] }),
+            this.prisma.formuleAbonnement.findMany({ orderBy: [{ actif: 'desc' }, { prixAbonnement: 'asc' }, { fraisAcquisition: 'asc' }] }),
             this.prisma.abonnement.groupBy({
                 by: ['formuleId'],
                 where: {
@@ -91,14 +110,14 @@ let FormulesService = class FormulesService {
             }),
         ]);
         const parFormule = new Map(abonnes.map((a) => [a.formuleId, a._count]));
-        return formules.map((f) => ({ ...f, nbAbonnes: parFormule.get(f.id) ?? 0 }));
+        return formules.map((f) => ({ ...(0, fonctionnalites_1.avecFonctionnalites)(f), nbAbonnes: parFormule.get(f.id) ?? 0 }));
     }
     async creer(admin, dto) {
         const formule = await this.prisma.formuleAbonnement.create({
-            data: { ...dto, code: dto.code.toUpperCase(), libelle: dto.libelle.trim() },
+            data: { ...dto, code: dto.code.toUpperCase(), libelle: dto.libelle.trim(), fonctionnalites: (0, fonctionnalites_1.ecrireFonctionnalites)(dto.fonctionnalites) },
         });
         await this.audit.enregistrer({ utilisateurId: admin.id, action: 'CREATION', entite: 'FormuleAbonnement', entiteId: formule.id, details: dto });
-        return formule;
+        return (0, fonctionnalites_1.avecFonctionnalites)(formule);
     }
     async modifier(admin, id, dto) {
         const avant = await this.prisma.formuleAbonnement.findUnique({ where: { id } });
@@ -106,16 +125,23 @@ let FormulesService = class FormulesService {
             throw new common_1.NotFoundException('Formule introuvable');
         const formule = await this.prisma.formuleAbonnement.update({
             where: { id },
-            data: { ...dto, libelle: dto.libelle?.trim() },
+            data: {
+                ...dto,
+                libelle: dto.libelle?.trim(),
+                fonctionnalites: dto.fonctionnalites ? (0, fonctionnalites_1.ecrireFonctionnalites)(dto.fonctionnalites) : undefined,
+            },
         });
         await this.audit.enregistrer({
             utilisateurId: admin.id, action: 'MODIFICATION', entite: 'FormuleAbonnement', entiteId: id,
             details: {
-                avant: { prixMensuel: Number(avant.prixMensuel), maxAgences: avant.maxAgences, maxUtilisateurs: avant.maxUtilisateurs, maxCommandesParMois: avant.maxCommandesParMois, actif: avant.actif },
+                avant: {
+                    fraisAcquisition: Number(avant.fraisAcquisition), prixAbonnement: Number(avant.prixAbonnement), dureeMois: avant.dureeMois,
+                    fonctionnalites: avant.fonctionnalites, maxAgences: avant.maxAgences, maxUtilisateurs: avant.maxUtilisateurs, maxCommandesParMois: avant.maxCommandesParMois, actif: avant.actif,
+                },
                 apres: dto,
             },
         });
-        return formule;
+        return (0, fonctionnalites_1.avecFonctionnalites)(formule);
     }
 };
 exports.FormulesService = FormulesService;
